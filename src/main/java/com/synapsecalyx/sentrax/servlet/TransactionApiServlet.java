@@ -22,6 +22,7 @@ import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
 
 /**
@@ -133,6 +134,7 @@ public class TransactionApiServlet extends HttpServlet {
             return;
         }
 
+        int openAlerts = alertDAO.findUnresolved().size();
         resp.setContentType("application/json; charset=UTF-8");
         resp.setHeader("Cache-Control", "no-store");
         PrintWriter out = resp.getWriter();
@@ -140,7 +142,8 @@ public class TransactionApiServlet extends HttpServlet {
                 + "\"id\":" + updated.getId() + ","
                 + "\"status\":" + JsonUtil.quote(updated.getStatus().name()) + ","
                 + "\"reviewedBy\":" + JsonUtil.quote(updated.getReviewedBy()) + ","
-                + "\"resolutionNote\":" + JsonUtil.quote(updated.getResolutionNote())
+                + "\"resolutionNote\":" + JsonUtil.quote(updated.getResolutionNote()) + ","
+                + "\"openAlertCount\":" + openAlerts
                 + "}");
         out.flush();
     }
@@ -171,13 +174,13 @@ public class TransactionApiServlet extends HttpServlet {
                 + "\"transaction\":{"
                 + "\"id\":" + t.getId() + ","
                 + "\"customerId\":" + t.getCustomerId() + ","
-                + "\"amount\":" + String.format("%.2f", t.getAmount()) + ","
+                + "\"amount\":" + String.format(Locale.ROOT, "%.2f", t.getAmount()) + ","
                 + "\"currency\":" + JsonUtil.quote(t.getCurrency()) + ","
                 + "\"merchant\":" + JsonUtil.quote(t.getMerchant()) + ","
                 + "\"location\":" + JsonUtil.quote(t.getLocation()) + ","
                 + "\"deviceId\":" + JsonUtil.quote(t.getDeviceId()) + ","
                 + "\"timestamp\":" + JsonUtil.quote(t.getTimestamp()) + ","
-                + "\"riskScore\":" + String.format("%.1f", t.getRiskScore()) + ","
+                + "\"riskScore\":" + String.format(Locale.ROOT, "%.1f", t.getRiskScore()) + ","
                 + "\"riskLevel\":" + JsonUtil.quote(t.getRiskLevel().name()) + ","
                 + "\"status\":" + JsonUtil.quote(t.getStatus().name()) + ","
                 + "\"reviewedBy\":" + JsonUtil.quote(t.getReviewedBy()) + ","

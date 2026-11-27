@@ -117,13 +117,20 @@ public class TransactionServlet extends HttpServlet {
     }
 
     private Transaction buildFromRequest(HttpServletRequest req) {
-        long customerId = Long.parseLong(req.getParameter("customerId"));
-        double amount = Double.parseDouble(req.getParameter("amount"));
+        String rawCustomerId = req.getParameter("customerId");
+        String rawAmount = req.getParameter("amount");
+        long customerId = Long.parseLong(rawCustomerId == null ? "" : rawCustomerId.trim());
+        double amount = Double.parseDouble(rawAmount == null ? "" : rawAmount.trim());
         String currency = req.getParameter("currency");
         String merchant = req.getParameter("merchant");
         String location = req.getParameter("location");
         String deviceId = req.getParameter("deviceId");
 
-        return new Transaction(customerId, amount, currency, merchant, location, deviceId, LocalDateTime.now());
+        return new Transaction(customerId, amount,
+                currency == null ? null : currency.trim(),
+                merchant == null ? null : merchant.trim(),
+                location == null ? null : location.trim(),
+                deviceId == null ? null : deviceId.trim(),
+                LocalDateTime.now());
     }
 }

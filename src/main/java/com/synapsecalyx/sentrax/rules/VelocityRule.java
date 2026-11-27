@@ -37,7 +37,8 @@ public class VelocityRule extends AbstractFraudRule {
 
         Duration window = Duration.ofMinutes(windowMinutes);
         long countInWindow = recentTransactions.stream()
-                .filter(t -> Duration.between(t.getTimestamp(), transaction.getTimestamp()).abs().compareTo(window) <= 0)
+                .filter(t -> t != null && t.getTimestamp() != null
+                        && Duration.between(t.getTimestamp(), transaction.getTimestamp()).abs().compareTo(window) <= 0)
                 .count();
 
         if (countInWindow <= safeCount) {

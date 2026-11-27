@@ -128,7 +128,7 @@ public class AdminUserServlet extends HttpServlet {
             doGet(req, resp);
             return;
         }
-        if (weight < 0.0 || weight > 1.0) {
+        if (!Double.isFinite(weight) || weight < 0.0 || weight > 1.0) {
             req.setAttribute("error", "Rule weight must be between 0.0 and 1.0.");
             doGet(req, resp);
             return;
@@ -142,6 +142,11 @@ public class AdminUserServlet extends HttpServlet {
         if (!rawThreshold.isEmpty()) {
             try {
                 thresholdValue = Double.parseDouble(rawThreshold);
+                if (!Double.isFinite(thresholdValue) || thresholdValue < 0.0) {
+                    req.setAttribute("error", "Threshold value must be a non-negative finite number.");
+                    doGet(req, resp);
+                    return;
+                }
             } catch (NumberFormatException ex) {
                 req.setAttribute("error", "Threshold value must be a valid number.");
                 doGet(req, resp);
@@ -179,6 +184,11 @@ public class AdminUserServlet extends HttpServlet {
 
         if (username.isEmpty() || fullName.isEmpty() || role == null) {
             req.setAttribute("error", "Username, full name, and valid role are required.");
+            doGet(req, resp);
+            return;
+        }
+        if (username.length() > 50 || fullName.length() > 100) {
+            req.setAttribute("error", "Username (max 50) or full name (max 100) exceeds maximum length.");
             doGet(req, resp);
             return;
         }

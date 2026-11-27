@@ -66,6 +66,7 @@ public class RiskScoringEngine {
         }
 
         Map<String, RuleConfig> configs = ruleConfigs == null ? Collections.emptyMap() : ruleConfigs;
+        List<Transaction> safeHistory = recentTransactions == null ? Collections.emptyList() : recentTransactions;
         double weightedTotal = 0.0;
         List<FraudRule> triggered = new ArrayList<>();
         List<RuleEvaluation> evaluations = new ArrayList<>();
@@ -83,7 +84,7 @@ public class RiskScoringEngine {
 
             double ruleScore;
             try {
-                ruleScore = rule.evaluate(transaction, customer, recentTransactions, cfg);
+                ruleScore = rule.evaluate(transaction, customer, safeHistory, cfg);
             } catch (RuntimeException ex) {
                 throw new FraudDetectionException("Rule '" + rule.getName() + "' failed to evaluate.", ex);
             }

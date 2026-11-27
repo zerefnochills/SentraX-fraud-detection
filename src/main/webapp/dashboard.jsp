@@ -35,7 +35,7 @@
             <button type="button" id="liveRefreshBtn" class="btn-inline btn-secondary" data-metrics-url="<%= request.getContextPath() %>/api/metrics">Live Refresh: Off</button>
             <a class="btn btn-inline" href="<%= request.getContextPath() %>/transaction/new">+ Evaluate Transaction</a>
             <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/import">Batch Import</a>
-            <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/export?riskLevel=<%= HtmlUtil.escape(filterRisk) %>&status=<%= HtmlUtil.escape(filterStatus) %>&q=<%= HtmlUtil.escape(filterQuery) %>">Export CSV</a>
+            <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/export?riskLevel=<%= HtmlUtil.encodeUrlParam(filterRisk) %>&status=<%= HtmlUtil.encodeUrlParam(filterStatus) %>&q=<%= HtmlUtil.encodeUrlParam(filterQuery) %>">Export CSV</a>
         </div>
     </div>
 
@@ -119,10 +119,10 @@
                     <span>Page <%= currentPage %> of <%= totalPages %></span>
                     <div>
                         <% if (currentPage > 1) { %>
-                            <a class="link-btn" href="<%= request.getContextPath() %>/dashboard?page=<%= currentPage - 1 %>&riskLevel=<%= HtmlUtil.escape(filterRisk) %>&status=<%= HtmlUtil.escape(filterStatus) %>&q=<%= HtmlUtil.escape(filterQuery) %>">&larr; Prev</a>
+                            <a class="link-btn" href="<%= request.getContextPath() %>/dashboard?page=<%= currentPage - 1 %>&riskLevel=<%= HtmlUtil.encodeUrlParam(filterRisk) %>&status=<%= HtmlUtil.encodeUrlParam(filterStatus) %>&q=<%= HtmlUtil.encodeUrlParam(filterQuery) %>">&larr; Prev</a>
                         <% } %>
                         <% if (currentPage < totalPages) { %>
-                            <a class="link-btn" href="<%= request.getContextPath() %>/dashboard?page=<%= currentPage + 1 %>&riskLevel=<%= HtmlUtil.escape(filterRisk) %>&status=<%= HtmlUtil.escape(filterStatus) %>&q=<%= HtmlUtil.escape(filterQuery) %>">Next &rarr;</a>
+                            <a class="link-btn" href="<%= request.getContextPath() %>/dashboard?page=<%= currentPage + 1 %>&riskLevel=<%= HtmlUtil.encodeUrlParam(filterRisk) %>&status=<%= HtmlUtil.encodeUrlParam(filterStatus) %>&q=<%= HtmlUtil.encodeUrlParam(filterQuery) %>">Next &rarr;</a>
                         <% } %>
                     </div>
                 </div>

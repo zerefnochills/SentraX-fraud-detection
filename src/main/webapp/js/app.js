@@ -338,6 +338,10 @@ document.addEventListener('DOMContentLoaded', function () {
                         statusBadge.textContent = updated.status;
                         statusBadge.className = 'badge badge-' + updated.status.toLowerCase();
                     }
+                    var alertEl = document.getElementById('kpiOpenAlerts');
+                    if (alertEl && typeof updated.openAlertCount === 'number') {
+                        alertEl.textContent = updated.openAlertCount;
+                    }
                     showToast('Case #' + t.id + ' marked ' + updated.status,
                             updated.status === 'CLEARED' ? 'safe' : 'fraud');
                     closeDrawer();

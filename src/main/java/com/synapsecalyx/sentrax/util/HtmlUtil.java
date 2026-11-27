@@ -1,8 +1,11 @@
 package com.synapsecalyx.sentrax.util;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 /**
- * HTML and CSV output sanitization helpers to prevent XSS in JSP views
- * and spreadsheet formula injection in exported CSV reports.
+ * HTML, URL, and CSV output sanitization helpers to prevent XSS in JSP views,
+ * broken query parameters, and spreadsheet formula injection in exported CSV reports.
  */
 public final class HtmlUtil {
 
@@ -67,5 +70,13 @@ public final class HtmlUtil {
             return text;
         }
         return "\"" + text.replace("\"", "\"\"") + "\"";
+    }
+
+    /** URL-encodes a query parameter value in UTF-8 (returns empty string for {@code null}). */
+    public static String encodeUrlParam(String value) {
+        if (value == null || value.isEmpty()) {
+            return "";
+        }
+        return URLEncoder.encode(value, StandardCharsets.UTF_8);
     }
 }

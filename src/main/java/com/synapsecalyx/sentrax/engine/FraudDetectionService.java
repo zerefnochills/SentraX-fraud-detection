@@ -291,14 +291,24 @@ public class FraudDetectionService implements AutoCloseable {
         if (transaction == null) {
             throw new InvalidTransactionException("Transaction must not be null.");
         }
-        if (transaction.getAmount() <= 0) {
-            throw new InvalidTransactionException("Transaction amount must be positive.");
+        if (!Double.isFinite(transaction.getAmount()) || transaction.getAmount() <= 0) {
+            throw new InvalidTransactionException("Transaction amount must be a positive finite number.");
         }
         if (transaction.getCustomerId() <= 0) {
             throw new InvalidTransactionException("Transaction must reference a valid customer.");
         }
-        if (transaction.getCurrency() == null || transaction.getCurrency().isBlank()) {
-            throw new InvalidTransactionException("Transaction currency is required.");
+        if (transaction.getCurrency() == null || transaction.getCurrency().isBlank()
+                || transaction.getCurrency().trim().length() > 10) {
+            throw new InvalidTransactionException("Transaction currency is required (max 10 characters).");
+        }
+        if (transaction.getMerchant() != null && transaction.getMerchant().length() > 100) {
+            throw new InvalidTransactionException("Merchant name must be 100 characters or fewer.");
+        }
+        if (transaction.getLocation() != null && transaction.getLocation().length() > 100) {
+            throw new InvalidTransactionException("Location must be 100 characters or fewer.");
+        }
+        if (transaction.getDeviceId() != null && transaction.getDeviceId().length() > 100) {
+            throw new InvalidTransactionException("Device ID must be 100 characters or fewer.");
         }
         if (transaction.getTimestamp() == null) {
             throw new InvalidTransactionException("Transaction timestamp is required.");

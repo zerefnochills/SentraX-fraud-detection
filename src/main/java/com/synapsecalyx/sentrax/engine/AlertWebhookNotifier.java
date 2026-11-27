@@ -11,6 +11,7 @@ import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
 import java.util.List;
+import java.util.Locale;
 import java.util.Properties;
 import java.util.logging.Level;
 import java.util.logging.Logger;
@@ -95,10 +96,10 @@ public class AlertWebhookNotifier {
                 + "\"event\":\"FRAUD_ALERT\","
                 + "\"transactionId\":" + t.getId() + ","
                 + "\"customerId\":" + t.getCustomerId() + ","
-                + "\"amount\":" + String.format("%.2f", t.getAmount()) + ","
+                + "\"amount\":" + String.format(Locale.ROOT, "%.2f", t.getAmount()) + ","
                 + "\"currency\":" + JsonUtil.quote(t.getCurrency()) + ","
                 + "\"location\":" + JsonUtil.quote(t.getLocation()) + ","
-                + "\"riskScore\":" + String.format("%.1f", t.getRiskScore()) + ","
+                + "\"riskScore\":" + String.format(Locale.ROOT, "%.1f", t.getRiskScore()) + ","
                 + "\"riskLevel\":" + JsonUtil.quote(t.getRiskLevel().name()) + ","
                 + "\"status\":" + JsonUtil.quote(t.getStatus().name()) + ","
                 + "\"triggeredRules\":" + rulesJson

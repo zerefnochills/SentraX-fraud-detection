@@ -101,6 +101,10 @@ public class AlertServlet extends HttpServlet {
             resp.sendRedirect(req.getContextPath() + "/alerts");
             return;
         }
+        if ("1".equals(req.getParameter("bulk"))) {
+            resp.sendRedirect(req.getContextPath() + "/alerts");
+            return;
+        }
 
         long alertId;
         try {

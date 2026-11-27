@@ -37,6 +37,7 @@
         <% if (openTab && alerts != null && !alerts.isEmpty()) { %>
             <form id="bulkAlertForm" method="post" action="<%= request.getContextPath() %>/alerts" class="bulk-toolbar">
                 <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
+                <input type="hidden" name="bulk" value="1">
                 <label class="checkbox-inline">
                     <input type="checkbox" id="selectAllAlerts"> Select All
                 </label>
