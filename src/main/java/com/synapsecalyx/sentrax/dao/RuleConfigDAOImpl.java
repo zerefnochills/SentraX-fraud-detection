@@ -8,6 +8,7 @@ import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Timestamp;
+import java.sql.Types;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -43,20 +44,23 @@ public class RuleConfigDAOImpl implements RuleConfigDAO {
 
     @Override
     public void saveOrUpdate(RuleConfig config) {
-        String updateSql = "UPDATE fraud_rule_config SET weight = ?, enabled = ?, updated_by = ?, updated_at = ? "
+        String updateSql = "UPDATE fraud_rule_config SET weight = ?, enabled = ?, "
+                + "threshold_value = ?, window_minutes = ?, updated_by = ?, updated_at = ? "
                 + "WHERE rule_name = ?";
-        String insertSql = "INSERT INTO fraud_rule_config (rule_name, weight, enabled, updated_by, updated_at) "
-                + "VALUES (?, ?, ?, ?, ?)";
+        String insertSql = "INSERT INTO fraud_rule_config "
+                + "(rule_name, weight, enabled, threshold_value, window_minutes, updated_by, updated_at) "
+                + "VALUES (?, ?, ?, ?, ?, ?, ?)";
         Timestamp now = Timestamp.valueOf(config.getUpdatedAt() != null ? config.getUpdatedAt() : LocalDateTime.now());
         try (Connection conn = DBConnection.getConnection()) {
             try (PreparedStatement updatePs = conn.prepareStatement(updateSql)) {
                 updatePs.setDouble(1, config.getWeight());
                 updatePs.setBoolean(2, config.isEnabled());
-                updatePs.setString(3, config.getUpdatedBy());
-                updatePs.setTimestamp(4, now);
-                updatePs.setString(5, config.getRuleName());
-                int updated = updatePs.executeUpdate();
-                if (updated > 0) {
+                bindNullableDouble(updatePs, 3, config.getThresholdValue());
+                bindNullableInt(updatePs, 4, config.getWindowMinutes());
+                updatePs.setString(5, config.getUpdatedBy());
+                updatePs.setTimestamp(6, now);
+                updatePs.setString(7, config.getRuleName());
+                if (updatePs.executeUpdate() > 0) {
                     return;
                 }
             }
@@ -64,8 +68,10 @@ public class RuleConfigDAOImpl implements RuleConfigDAO {
                 insertPs.setString(1, config.getRuleName());
                 insertPs.setDouble(2, config.getWeight());
                 insertPs.setBoolean(3, config.isEnabled());
-                insertPs.setString(4, config.getUpdatedBy());
-                insertPs.setTimestamp(5, now);
+                bindNullableDouble(insertPs, 4, config.getThresholdValue());
+                bindNullableInt(insertPs, 5, config.getWindowMinutes());
+                insertPs.setString(6, config.getUpdatedBy());
+                insertPs.setTimestamp(7, now);
                 insertPs.executeUpdate();
             }
         } catch (SQLException e) {
@@ -73,12 +79,34 @@ public class RuleConfigDAOImpl implements RuleConfigDAO {
         }
     }
 
+    private void bindNullableDouble(PreparedStatement ps, int idx, Double value) throws SQLException {
+        if (value == null) {
+            ps.setNull(idx, Types.DOUBLE);
+        } else {
+            ps.setDouble(idx, value);
+        }
+    }
+
+    private void bindNullableInt(PreparedStatement ps, int idx, Integer value) throws SQLException {
+        if (value == null) {
+            ps.setNull(idx, Types.INTEGER);
+        } else {
+            ps.setInt(idx, value);
+        }
+    }
+
     private RuleConfig mapRow(ResultSet rs) throws SQLException {
         Timestamp updatedAt = rs.getTimestamp("updated_at");
+        double rawThreshold = rs.getDouble("threshold_value");
+        Double threshold = rs.wasNull() ? null : rawThreshold;
+        int rawWindow = rs.getInt("window_minutes");
+        Integer window = rs.wasNull() ? null : rawWindow;
         return new RuleConfig(
                 rs.getString("rule_name"),
                 rs.getDouble("weight"),
                 rs.getBoolean("enabled"),
+                threshold,
+                window,
                 rs.getString("updated_by"),
                 updatedAt != null ? updatedAt.toLocalDateTime() : null
         );

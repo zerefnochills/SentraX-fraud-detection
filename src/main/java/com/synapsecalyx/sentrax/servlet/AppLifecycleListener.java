@@ -6,6 +6,7 @@ import com.synapsecalyx.sentrax.dao.CustomerDAOImpl;
 import com.synapsecalyx.sentrax.dao.RuleConfigDAOImpl;
 import com.synapsecalyx.sentrax.dao.TransactionDAOImpl;
 import com.synapsecalyx.sentrax.db.DBConnection;
+import com.synapsecalyx.sentrax.engine.AlertWebhookNotifier;
 import com.synapsecalyx.sentrax.engine.FraudDetectionService;
 
 import javax.servlet.ServletContextEvent;
@@ -34,7 +35,8 @@ public class AppLifecycleListener implements ServletContextListener {
                 new CustomerDAOImpl(),
                 new AlertDAOImpl(),
                 new RuleConfigDAOImpl(),
-                new AuditLogDAOImpl());
+                new AuditLogDAOImpl(),
+                AlertWebhookNotifier.fromClasspathConfig());
         sce.getServletContext().setAttribute(FraudDetectionService.CONTEXT_ATTRIBUTE, service);
         LOGGER.info("SentraX application initialized (HikariCP pool and FraudDetectionService ready).");
     }

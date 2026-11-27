@@ -1,9 +1,10 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.model.Customer, com.synapsecalyx.sentrax.model.Transaction, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List, java.time.format.DateTimeFormatter" %>
+<%@ page import="com.synapsecalyx.sentrax.model.Customer, com.synapsecalyx.sentrax.model.Transaction, com.synapsecalyx.sentrax.dao.TransactionDAO, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List, java.time.format.DateTimeFormatter" %>
 <%
     DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     Customer customer = (Customer) request.getAttribute("customer");
     List<Transaction> history = (List<Transaction>) request.getAttribute("history");
+    TransactionDAO.CustomerBaseline baseline = (TransactionDAO.CustomerBaseline) request.getAttribute("baseline");
     double averageSpend = (Double) request.getAttribute("averageSpend");
     boolean updated = Boolean.TRUE.equals(request.getAttribute("updated"));
 %>
@@ -44,9 +45,19 @@
             <span class="kv-value"><span class="badge badge-<%= customer.getRiskTier().name().toLowerCase() %>"><%= HtmlUtil.escape(customer.getRiskTier().name()) %></span></span>
         </div>
         <div class="kv-item">
-            <span class="kv-label">Average Spend (<%= history.size() %> txns)</span>
+            <span class="kv-label">Average Spend (<%= baseline != null ? baseline.getTxCount() : history.size() %> txns)</span>
             <span class="kv-value"><%= String.format("%.2f", averageSpend) %> INR</span>
         </div>
+        <% if (baseline != null) { %>
+        <div class="kv-item">
+            <span class="kv-label">Max Single Spend</span>
+            <span class="kv-value"><%= String.format("%.2f", baseline.getMaxSpend()) %> INR</span>
+        </div>
+        <div class="kv-item">
+            <span class="kv-label">Footprint Diversity</span>
+            <span class="kv-value"><%= baseline.getDistinctLocations() %> locations &middot; <%= baseline.getDistinctDevices() %> devices</span>
+        </div>
+        <% } %>
     </div>
 
     <section class="panel">
@@ -92,5 +103,6 @@
         </div>
     </section>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

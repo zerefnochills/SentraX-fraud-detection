@@ -28,5 +28,6 @@
     <p class="hint">Demo analyst: <strong>analyst</strong> / <strong>analyst123</strong><br>
         Demo admin: <strong>admin</strong> / <strong>admin123</strong></p>
 </div>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

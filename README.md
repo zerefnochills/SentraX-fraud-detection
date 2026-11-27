@@ -59,25 +59,26 @@ sentrax/
 │   ├── model/                  ← Transaction, Customer, Alert, AppUser, RuleConfig, AuditLogEntry, RiskLevel, Role
 │   ├── exception/               ← InvalidTransactionException, FraudDetectionException
 │   ├── rules/                   ← FraudRule interface + AbstractFraudRule + 5 concrete rules
-│   ├── engine/                  ← RiskScoringEngine (per-rule breakdown + dynamic config), FraudDetectionService
+│   ├── engine/                  ← RiskScoringEngine (per-rule breakdown + dynamic config), FraudDetectionService,
+│                                   AlertWebhookNotifier (optional async HTTP webhook)
 │   ├── dao/                     ← GenericDAO<T,ID> + Transaction/Customer/Alert/AppUser/RuleConfig/AuditLog DAOs
 │   ├── db/                      ← DBConnection (HikariCP pool + ACID transaction runner)
-│   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil, HtmlUtil (XSS/CSV), LoginRateLimiter
+│   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil, HtmlUtil (XSS/CSV), JsonUtil, LoginRateLimiter
 │   └── servlet/                 ← Login, Logout, Dashboard, Transaction, TransactionDetail, TransactionExport,
-│                                   BatchImport, Alert, Customer, PasswordChange, AdminUser, Metrics servlets,
+│                                   TransactionApi, BatchImport, Alert, Customer, PasswordChange, AdminUser, Metrics servlets,
 │                                   SecurityHeadersFilter, CsrfFilter, AuthFilter, AppLifecycleListener
 ├── src/main/webapp/
 │   ├── WEB-INF/web.xml          ← ordered filter chain + session/error config
-│   ├── css/style.css
-│   ├── js/app.js                ← CSP-compliant baseline quick-fill, batch sample, bulk select & live KPI refresh
+│   ├── css/style.css            ← Dark SOC Command Center default + Light Ops theme tokens
+│   ├── js/app.js                ← SVG gauges, 7-day trend chart, Quick-Inspector drawer, shortcuts, live KPIs
 │   └── *.jsp                    ← login, dashboard, newTransaction, importTransactions, transactionResult,
 │                                   transactionDetail, alerts, customers, customerDetail, changePassword,
 │                                   adminUsers, error
 └── src/test/java/com/synapsecalyx/sentrax/
-    ├── engine/                  ← RiskScoringEngineTest, ConcurrentFraudDetectionIntegrationTest
+    ├── engine/                  ← RiskScoringEngineTest, AlertWebhookNotifierTest, ConcurrentFraudDetectionIntegrationTest
     ├── db/                      ← DatabaseTransactionIntegrationTest
     ├── servlet/                 ← AuthenticationAndCsrfIntegrationTest, SecurityAndAuthFilterIntegrationTest,
-    │                               WorkflowIntegrationTest, Stage4IntegrationTest, Stage5IntegrationTest
+    │                               WorkflowIntegrationTest, Stage4IntegrationTest, Stage5IntegrationTest, Stage6IntegrationTest
     └── util/                    ← PasswordUtilTest, HtmlUtilTest
 ```
 
@@ -161,3 +162,4 @@ else in the codebase needs to change.
 - **Lifecycle & thread shutdown**: `AppLifecycleListener` awaits termination of background alert worker threads in `FraudDetectionService` before closing the HikariCP pool on container undeploy.
 - **Configurable rules, audit trail & telemetry**: Admins can toggle rules and adjust weights live (`RuleConfigDAO`), inspect security/compliance events (`AuditLogDAO`), and analysts can export filtered CSVs or enable live KPI polling via `/api/metrics`.
 - **Batch ingestion, bulk triage & customer risk tiers**: Analysts can import comma-separated transaction batches (`/transactions/import`), bulk-resolve open alerts atomically, view per-rule trigger analytics, and escalate customers across `STANDARD`, `WATCHLIST`, and `BLOCKED` tiers.
+- **SOC Command Center UI & real-time integrations**: Dark SOC default theme with Light Ops toggle, animated SVG risk gauges, 7-day trend chart, slide-over Quick-Inspector drawer (`/api/transactions/detail`), keyboard shortcuts, editable rule thresholds/windows, and optional async webhook notifications (`alert.webhook.url`).

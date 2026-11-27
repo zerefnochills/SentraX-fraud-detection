@@ -83,7 +83,7 @@ public class RiskScoringEngine {
 
             double ruleScore;
             try {
-                ruleScore = rule.evaluate(transaction, customer, recentTransactions);
+                ruleScore = rule.evaluate(transaction, customer, recentTransactions, cfg);
             } catch (RuntimeException ex) {
                 throw new FraudDetectionException("Rule '" + rule.getName() + "' failed to evaluate.", ex);
             }

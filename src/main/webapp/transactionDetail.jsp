@@ -26,6 +26,16 @@
         <p class="success-text">Case disposition saved and linked alerts resolved atomically.</p>
     <% } %>
 
+    <div class="result-card result-<%= txn.getRiskLevel().name().toLowerCase() %>">
+        <svg class="risk-gauge" viewBox="0 0 200 120" data-score="<%= String.format("%.1f", txn.getRiskScore()) %>" data-level="<%= txn.getRiskLevel().name().toLowerCase() %>">
+            <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"></path>
+            <path class="gauge-arc gauge-arc-<%= txn.getRiskLevel().name().toLowerCase() %>" d="M 20 100 A 80 80 0 0 1 180 100" stroke-dasharray="251.3" stroke-dashoffset="251.3"></path>
+            <text class="gauge-score-text" x="100" y="88"><%= String.format("%.0f", txn.getRiskScore()) %></text>
+            <text class="gauge-caption-text" x="100" y="106">/ 100 RISK</text>
+        </svg>
+        <p class="result-label"><%= HtmlUtil.escape(txn.getRiskLevel().getLabel()) %></p>
+    </div>
+
     <div class="kv-grid">
         <div class="kv-item">
             <span class="kv-label">Risk Assessment</span>
@@ -113,5 +123,6 @@
         </section>
     </div>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

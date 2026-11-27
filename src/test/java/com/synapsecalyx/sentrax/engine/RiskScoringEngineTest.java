@@ -2,12 +2,15 @@ package com.synapsecalyx.sentrax.engine;
 
 import com.synapsecalyx.sentrax.model.Customer;
 import com.synapsecalyx.sentrax.model.RiskLevel;
+import com.synapsecalyx.sentrax.model.RuleConfig;
 import com.synapsecalyx.sentrax.model.Transaction;
 import org.junit.Test;
 
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
@@ -70,5 +73,24 @@ public class RiskScoringEngineTest {
         RiskScoringEngine.ScoringResult result = engine.score(current, customer, history);
 
         assertTrue("Expected the velocity rule to raise the risk score", result.getScore() > 0);
+    }
+
+    @Test
+    public void dynamicRuleThresholdOverridesChangeAmountAndVelocitySensitivity() {
+        Customer customer = new Customer(4, "Threshold User", "t4@example.com", "Noida", "DEV-4");
+        LocalDateTime now = LocalDateTime.now().withHour(14);
+        List<Transaction> history = Collections.singletonList(
+                new Transaction(4, 1000, "INR", "Store", "Noida", "DEV-4", now.minusMinutes(15)));
+        Transaction current = new Transaction(4, 12000, "INR", "Store", "Noida", "DEV-4", now);
+
+        // Lower Amount Threshold hard ceiling to 10,000 and Velocity window to 20 minutes / safeCount 0.
+        Map<String, RuleConfig> configs = Map.of(
+                "Amount Threshold", new RuleConfig("Amount Threshold", 0.50, true, 10000.0, null, "admin", now),
+                "Transaction Velocity", new RuleConfig("Transaction Velocity", 0.30, true, 0.0, 20, "admin", now));
+
+        RiskScoringEngine.ScoringResult result = engine.score(current, customer, history, configs);
+
+        assertTrue("Lowered hard ceiling and velocity window should elevate score", result.getScore() >= 55.0);
+        assertEquals(RiskLevel.SUSPICIOUS, result.getLevel());
     }
 }

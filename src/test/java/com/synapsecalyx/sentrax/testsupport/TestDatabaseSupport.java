@@ -100,6 +100,8 @@ public final class TestDatabaseSupport {
                     + "rule_name VARCHAR(100) PRIMARY KEY, "
                     + "weight DOUBLE NOT NULL, "
                     + "enabled BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "threshold_value DOUBLE, "
+                    + "window_minutes INT, "
                     + "updated_by VARCHAR(50), "
                     + "updated_at DATETIME"
                     + ")");

@@ -34,5 +34,6 @@
         <button type="submit">Update Password</button>
     </form>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

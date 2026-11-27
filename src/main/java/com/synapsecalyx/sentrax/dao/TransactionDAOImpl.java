@@ -5,14 +5,18 @@ import com.synapsecalyx.sentrax.model.RiskLevel;
 import com.synapsecalyx.sentrax.model.Transaction;
 
 import java.sql.Connection;
+import java.sql.Date;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Timestamp;
+import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class TransactionDAOImpl implements TransactionDAO {
@@ -128,6 +132,69 @@ public class TransactionDAOImpl implements TransactionDAO {
         } catch (SQLException e) {
             throw new RuntimeException("Failed to update disposition for transaction " + transactionId, e);
         }
+    }
+
+    @Override
+    public List<DailyRiskSummary> findDailyRiskSummary(int days) {
+        int windowDays = Math.max(1, days);
+        LocalDate startDate = LocalDate.now().minusDays(windowDays - 1L);
+        Map<LocalDate, int[]> buckets = new LinkedHashMap<>();
+        for (int i = 0; i < windowDays; i++) {
+            buckets.put(startDate.plusDays(i), new int[3]);
+        }
+
+        String sql = "SELECT CAST(txn_time AS DATE) AS day_bucket, risk_level, COUNT(*) AS cnt "
+                + "FROM transaction WHERE txn_time >= ? "
+                + "GROUP BY CAST(txn_time AS DATE), risk_level ORDER BY day_bucket ASC";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setTimestamp(1, Timestamp.valueOf(startDate.atStartOfDay()));
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    Date d = rs.getDate("day_bucket");
+                    if (d == null) continue;
+                    int[] counts = buckets.get(d.toLocalDate());
+                    if (counts == null) continue;
+                    RiskLevel level = RiskLevel.valueOf(rs.getString("risk_level"));
+                    counts[level.ordinal()] += rs.getInt("cnt");
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to compute daily risk summary.", e);
+        }
+
+        List<DailyRiskSummary> result = new ArrayList<>(buckets.size());
+        for (Map.Entry<LocalDate, int[]> entry : buckets.entrySet()) {
+            int[] c = entry.getValue();
+            result.add(new DailyRiskSummary(entry.getKey(), c[0], c[1], c[2]));
+        }
+        return result;
+    }
+
+    @Override
+    public CustomerBaseline summarizeCustomerBaseline(long customerId) {
+        String sql = "SELECT COUNT(*) AS tx_count, COALESCE(AVG(amount), 0) AS avg_spend, "
+                + "COALESCE(MAX(amount), 0) AS max_spend, "
+                + "COUNT(DISTINCT location) AS distinct_locations, "
+                + "COUNT(DISTINCT device_id) AS distinct_devices "
+                + "FROM transaction WHERE customer_id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setLong(1, customerId);
+            try (ResultSet rs = ps.executeQuery()) {
+                if (rs.next()) {
+                    return new CustomerBaseline(
+                            rs.getInt("tx_count"),
+                            rs.getDouble("avg_spend"),
+                            rs.getDouble("max_spend"),
+                            rs.getInt("distinct_locations"),
+                            rs.getInt("distinct_devices"));
+                }
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to summarize baseline for customer " + customerId, e);
+        }
+        return new CustomerBaseline(0, 0.0, 0.0, 0, 0);
     }
 
     @Override

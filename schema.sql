@@ -52,11 +52,13 @@ CREATE TABLE IF NOT EXISTS alert (
 );
 
 CREATE TABLE IF NOT EXISTS fraud_rule_config (
-    rule_name   VARCHAR(100) PRIMARY KEY,
-    weight      DOUBLE NOT NULL,
-    enabled     BOOLEAN NOT NULL DEFAULT TRUE,
-    updated_by  VARCHAR(50),
-    updated_at  DATETIME
+    rule_name       VARCHAR(100) PRIMARY KEY,
+    weight          DOUBLE NOT NULL,
+    enabled         BOOLEAN NOT NULL DEFAULT TRUE,
+    threshold_value DOUBLE,
+    window_minutes  INT,
+    updated_by      VARCHAR(50),
+    updated_at      DATETIME
 );
 
 CREATE TABLE IF NOT EXISTS audit_log (
@@ -79,12 +81,12 @@ INSERT INTO app_user (username, password_hash, full_name, role) VALUES
 ('analyst', '$2a$12$MdHUYJoOWOxgm5ucyjU3ReR.9encnUveUlXDCF19RvOxLx4OFupVe', 'Deepak (Analyst)', 'ANALYST'),
 ('admin',   '$2a$12$Un6ZIak9RxBwoFFEEe/UZOLQ.Kn4jkkUXHT9zYDmxnFuTTrqNJzAW', 'Deepak (Admin)',   'ADMIN');
 
-INSERT INTO fraud_rule_config (rule_name, weight, enabled, updated_by, updated_at) VALUES
-('Amount Threshold',     0.30, TRUE, 'system', NOW()),
-('Transaction Velocity', 0.25, TRUE, 'system', NOW()),
-('Location Mismatch',    0.20, TRUE, 'system', NOW()),
-('Odd Hour',             0.10, TRUE, 'system', NOW()),
-('New Device',           0.15, TRUE, 'system', NOW());
+INSERT INTO fraud_rule_config (rule_name, weight, enabled, threshold_value, window_minutes, updated_by, updated_at) VALUES
+('Amount Threshold',     0.30, TRUE, 200000.0, NULL, 'system', NOW()),
+('Transaction Velocity', 0.25, TRUE,      2.0,   10, 'system', NOW()),
+('Location Mismatch',    0.20, TRUE,     NULL, NULL, 'system', NOW()),
+('Odd Hour',             0.10, TRUE,      1.0,    4, 'system', NOW()),
+('New Device',           0.15, TRUE,     NULL, NULL, 'system', NOW());
 
 INSERT INTO customer (full_name, email, home_location, registered_device_id) VALUES
 ('Ravi Kumar',   'ravi.kumar@example.com',   'Noida',    'DEV-1001'),

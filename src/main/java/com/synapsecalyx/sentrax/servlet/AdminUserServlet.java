@@ -136,9 +136,37 @@ public class AdminUserServlet extends HttpServlet {
 
         boolean enabled = "true".equalsIgnoreCase(req.getParameter("enabled"))
                 || "on".equalsIgnoreCase(req.getParameter("enabled"));
-        ruleConfigDAO.saveOrUpdate(new RuleConfig(ruleName, weight, enabled, current.getUsername(), LocalDateTime.now()));
+
+        Double thresholdValue = null;
+        String rawThreshold = trimOrEmpty(req.getParameter("thresholdValue"));
+        if (!rawThreshold.isEmpty()) {
+            try {
+                thresholdValue = Double.parseDouble(rawThreshold);
+            } catch (NumberFormatException ex) {
+                req.setAttribute("error", "Threshold value must be a valid number.");
+                doGet(req, resp);
+                return;
+            }
+        }
+
+        Integer windowMinutes = null;
+        String rawWindow = trimOrEmpty(req.getParameter("windowMinutes"));
+        if (!rawWindow.isEmpty()) {
+            try {
+                windowMinutes = Integer.parseInt(rawWindow);
+            } catch (NumberFormatException ex) {
+                req.setAttribute("error", "Window / end-hour must be a valid integer.");
+                doGet(req, resp);
+                return;
+            }
+        }
+
+        ruleConfigDAO.saveOrUpdate(new RuleConfig(
+                ruleName, weight, enabled, thresholdValue, windowMinutes,
+                current.getUsername(), LocalDateTime.now()));
         ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "RULE_UPDATED", ruleName,
-                String.format("weight=%.2f, enabled=%s", weight, enabled));
+                String.format("weight=%.2f, enabled=%s, threshold=%s, window=%s",
+                        weight, enabled, thresholdValue, windowMinutes));
         resp.sendRedirect(req.getContextPath() + "/admin/users");
     }
 

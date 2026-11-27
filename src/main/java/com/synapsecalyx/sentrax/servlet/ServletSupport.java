@@ -6,6 +6,7 @@ import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
 import com.synapsecalyx.sentrax.dao.RuleConfigDAOImpl;
 import com.synapsecalyx.sentrax.dao.TransactionDAOImpl;
+import com.synapsecalyx.sentrax.engine.AlertWebhookNotifier;
 import com.synapsecalyx.sentrax.engine.FraudDetectionService;
 import com.synapsecalyx.sentrax.model.Customer;
 
@@ -44,7 +45,8 @@ final class ServletSupport {
                 customerDAO,
                 new AlertDAOImpl(),
                 new RuleConfigDAOImpl(),
-                new AuditLogDAOImpl());
+                new AuditLogDAOImpl(),
+                AlertWebhookNotifier.fromClasspathConfig());
     }
 
     static boolean isSharedService(ServletContext ctx, FraudDetectionService service) {

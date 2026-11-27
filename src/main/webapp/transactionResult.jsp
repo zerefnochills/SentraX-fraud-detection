@@ -17,9 +17,13 @@
 <main class="container narrow">
     <h2>Evaluation Result</h2>
     <div class="result-card result-<%= t.getRiskLevel().name().toLowerCase() %>">
+        <svg class="risk-gauge" viewBox="0 0 200 120" data-score="<%= String.format("%.1f", t.getRiskScore()) %>" data-level="<%= t.getRiskLevel().name().toLowerCase() %>">
+            <path class="gauge-track" d="M 20 100 A 80 80 0 0 1 180 100"></path>
+            <path class="gauge-arc gauge-arc-<%= t.getRiskLevel().name().toLowerCase() %>" d="M 20 100 A 80 80 0 0 1 180 100" stroke-dasharray="251.3" stroke-dashoffset="251.3"></path>
+            <text class="gauge-score-text" x="100" y="88"><%= String.format("%.0f", t.getRiskScore()) %></text>
+            <text class="gauge-caption-text" x="100" y="106">/ 100 RISK</text>
+        </svg>
         <p class="result-label"><%= HtmlUtil.escape(t.getRiskLevel().getLabel()) %></p>
-        <p class="result-score">Risk score: <%= String.format("%.1f", t.getRiskScore()) %> / 100</p>
-        <progress class="risk-progress" value="<%= String.format("%.0f", t.getRiskScore()) %>" max="100"></progress>
         <p>Transaction #<%= t.getId() %> &middot; <%= String.format("%.2f", t.getAmount()) %> <%= HtmlUtil.escape(t.getCurrency()) %></p>
         <p>Status: <span class="badge badge-<%= t.getStatus().name().toLowerCase() %>"><%= HtmlUtil.escape(t.getStatus().name()) %></span></p>
     </div>
@@ -61,5 +65,6 @@
         <a class="link-btn" href="<%= request.getContextPath() %>/dashboard">Back to dashboard &rarr;</a>
     </div>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

@@ -142,11 +142,13 @@ public class CustomerServlet extends HttpServlet {
         }
 
         List<Transaction> history = transactionDAO.findRecentByCustomer(customerId, 50);
-        double avgSpend = history.stream().mapToDouble(Transaction::getAmount).average().orElse(0.0);
+        TransactionDAO.CustomerBaseline baseline = transactionDAO.summarizeCustomerBaseline(customerId);
+        double avgSpend = baseline.getAvgSpend();
 
         req.setAttribute("customer", customerOpt.get());
         req.setAttribute("history", history);
         req.setAttribute("averageSpend", avgSpend);
+        req.setAttribute("baseline", baseline);
         req.setAttribute("updated", "1".equals(req.getParameter("updated")));
         req.getRequestDispatcher("/customerDetail.jsp").forward(req, resp);
     }

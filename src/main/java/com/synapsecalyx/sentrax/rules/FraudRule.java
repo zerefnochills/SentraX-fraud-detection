@@ -1,6 +1,7 @@
 package com.synapsecalyx.sentrax.rules;
 
 import com.synapsecalyx.sentrax.model.Customer;
+import com.synapsecalyx.sentrax.model.RuleConfig;
 import com.synapsecalyx.sentrax.model.Transaction;
 
 import java.util.List;
@@ -21,6 +22,12 @@ public interface FraudRule {
      * @return a score from 0 (no concern) to 100 (certain fraud)
      */
     double evaluate(Transaction transaction, Customer customer, List<Transaction> recentTransactions);
+
+    /** Evaluates the rule with optional persisted threshold/window configuration. */
+    default double evaluate(Transaction transaction, Customer customer,
+                            List<Transaction> recentTransactions, RuleConfig config) {
+        return evaluate(transaction, customer, recentTransactions);
+    }
 
     /** Human-readable explanation shown in an alert when this rule fires. */
     String describeViolation(Transaction transaction);

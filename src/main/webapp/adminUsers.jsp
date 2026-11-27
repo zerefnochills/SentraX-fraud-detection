@@ -62,10 +62,11 @@
 
             <section class="panel panel-spaced">
                 <h3>Dynamic Fraud Rule Configuration</h3>
+                <p class="hint">Adjust weight (0–1), threshold/ceiling/start-hour, velocity window/end-hour, and active state.</p>
                 <div class="table-scroll">
                     <table>
                         <thead>
-                        <tr><th>Rule Name</th><th>Weight (0–1)</th><th>Enabled</th><th>Save</th></tr>
+                        <tr><th>Rule Name</th><th>Weight / Threshold / Window / State</th></tr>
                         </thead>
                         <tbody>
                         <% if (rules != null) {
@@ -73,15 +74,21 @@
                                 RuleConfig cfg = ruleConfigs != null ? ruleConfigs.get(r.getName()) : null;
                                 double weight = cfg != null ? cfg.getWeight() : r.getWeight();
                                 boolean enabled = cfg == null || cfg.isEnabled();
+                                String thresholdVal = (cfg != null && cfg.getThresholdValue() != null)
+                                        ? String.format("%.0f", cfg.getThresholdValue()) : "";
+                                String windowVal = (cfg != null && cfg.getWindowMinutes() != null)
+                                        ? String.valueOf(cfg.getWindowMinutes()) : "";
                         %>
                             <tr>
                                 <td><strong><%= HtmlUtil.escape(r.getName()) %></strong></td>
-                                <td colspan="3">
+                                <td>
                                     <form method="post" action="<%= request.getContextPath() %>/admin/users" class="inline-rule-form">
                                         <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
                                         <input type="hidden" name="action" value="updateRule">
                                         <input type="hidden" name="ruleName" value="<%= HtmlUtil.escape(r.getName()) %>">
-                                        <input type="number" name="weight" step="0.05" min="0" max="1" value="<%= String.format("%.2f", weight) %>" class="rule-weight-input" required>
+                                        <input type="number" name="weight" step="0.05" min="0" max="1" value="<%= String.format("%.2f", weight) %>" class="rule-weight-input" title="Weight" required>
+                                        <input type="number" name="thresholdValue" step="1" value="<%= HtmlUtil.escape(thresholdVal) %>" class="rule-threshold-input" placeholder="Threshold" title="Threshold / Ceiling / Start Hour">
+                                        <input type="number" name="windowMinutes" step="1" value="<%= HtmlUtil.escape(windowVal) %>" class="rule-window-input" placeholder="Window" title="Window Minutes / End Hour">
                                         <label class="checkbox-inline">
                                             <input type="checkbox" name="enabled" value="true" <%= enabled ? "checked" : "" %>> Active
                                         </label>
@@ -149,5 +156,6 @@
         </div>
     </section>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

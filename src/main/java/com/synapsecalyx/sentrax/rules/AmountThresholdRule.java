@@ -1,19 +1,18 @@
 package com.synapsecalyx.sentrax.rules;
 
 import com.synapsecalyx.sentrax.model.Customer;
+import com.synapsecalyx.sentrax.model.RuleConfig;
 import com.synapsecalyx.sentrax.model.Transaction;
 
 import java.util.List;
 
 /**
  * Flags transactions that are unusually large compared to the
- * customer's own recent average spend, rather than a single fixed
- * number — a customer who normally spends 500 gets flagged at 20,000
- * while a customer who normally spends 50,000 does not.
+ * customer's own recent average spend, or exceed the configured hard ceiling.
  */
 public class AmountThresholdRule extends AbstractFraudRule {
 
-    private static final double HARD_CEILING = 200_000.0;
+    private static final double DEFAULT_HARD_CEILING = 200_000.0;
 
     public AmountThresholdRule() {
         super("Amount Threshold", 0.30);
@@ -21,7 +20,17 @@ public class AmountThresholdRule extends AbstractFraudRule {
 
     @Override
     public double evaluate(Transaction transaction, Customer customer, List<Transaction> recentTransactions) {
-        if (transaction.getAmount() >= HARD_CEILING) {
+        return evaluate(transaction, customer, recentTransactions, null);
+    }
+
+    @Override
+    public double evaluate(Transaction transaction, Customer customer,
+                           List<Transaction> recentTransactions, RuleConfig config) {
+        double hardCeiling = (config != null && config.getThresholdValue() != null && config.getThresholdValue() > 0)
+                ? config.getThresholdValue()
+                : DEFAULT_HARD_CEILING;
+
+        if (transaction.getAmount() >= hardCeiling) {
             return 100.0;
         }
 
@@ -38,7 +47,7 @@ public class AmountThresholdRule extends AbstractFraudRule {
         if (ratio <= 2.0) {
             return 0.0;
         }
-        double score = ((ratio - 2.0) / 8.0) * 100.0; // scale 2x-10x average into 0-100
+        double score = ((ratio - 2.0) / 8.0) * 100.0;
         return Math.min(score, 100.0);
     }
 

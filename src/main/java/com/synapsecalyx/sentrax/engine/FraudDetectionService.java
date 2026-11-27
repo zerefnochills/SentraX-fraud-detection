@@ -61,6 +61,7 @@ public class FraudDetectionService implements AutoCloseable {
     private final AlertDAO alertDAO;
     private final RuleConfigDAO ruleConfigDAO;
     private final AuditLogDAO auditLogDAO;
+    private final AlertWebhookNotifier webhookNotifier;
     private final RiskScoringEngine engine;
     private final TransactionRunner transactionRunner;
     private final ExecutorService alertExecutor;
@@ -68,27 +69,41 @@ public class FraudDetectionService implements AutoCloseable {
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO, AlertDAO alertDAO) {
-        this(transactionDAO, customerDAO, alertDAO, null, null, DBConnection::executeInTransaction);
+        this(transactionDAO, customerDAO, alertDAO, null, null, null, DBConnection::executeInTransaction);
     }
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
                                  AlertDAO alertDAO, TransactionRunner transactionRunner) {
-        this(transactionDAO, customerDAO, alertDAO, null, null, transactionRunner);
+        this(transactionDAO, customerDAO, alertDAO, null, null, null, transactionRunner);
     }
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
                                  AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO) {
-        this(transactionDAO, customerDAO, alertDAO, ruleConfigDAO, auditLogDAO, DBConnection::executeInTransaction);
+        this(transactionDAO, customerDAO, alertDAO, ruleConfigDAO, auditLogDAO, null, DBConnection::executeInTransaction);
+    }
+
+    public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
+                                 AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO,
+                                 AlertWebhookNotifier webhookNotifier) {
+        this(transactionDAO, customerDAO, alertDAO, ruleConfigDAO, auditLogDAO, webhookNotifier,
+                DBConnection::executeInTransaction);
     }
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
                                  AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO,
                                  TransactionRunner transactionRunner) {
+        this(transactionDAO, customerDAO, alertDAO, ruleConfigDAO, auditLogDAO, null, transactionRunner);
+    }
+
+    public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
+                                 AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO,
+                                 AlertWebhookNotifier webhookNotifier, TransactionRunner transactionRunner) {
         this.transactionDAO = Objects.requireNonNull(transactionDAO, "transactionDAO must not be null");
         this.customerDAO = Objects.requireNonNull(customerDAO, "customerDAO must not be null");
         this.alertDAO = Objects.requireNonNull(alertDAO, "alertDAO must not be null");
         this.ruleConfigDAO = ruleConfigDAO;
         this.auditLogDAO = auditLogDAO;
+        this.webhookNotifier = webhookNotifier;
         this.transactionRunner = Objects.requireNonNull(transactionRunner, "transactionRunner must not be null");
         this.engine = new RiskScoringEngine();
         this.alertExecutor = Executors.newFixedThreadPool(2, new AlertThreadFactory());
@@ -234,6 +249,17 @@ public class FraudDetectionService implements AutoCloseable {
                         } catch (Exception ex) {
                             LOGGER.log(Level.WARNING, "Failed to save tier alert " + tierAlertRule, ex);
                         }
+                    }
+                    if (webhookNotifier != null && webhookNotifier.isEnabled()
+                            && transaction.getRiskLevel() == RiskLevel.FRAUD) {
+                        List<String> ruleNames = new ArrayList<>();
+                        for (FraudRule rule : triggeredRules) {
+                            ruleNames.add(rule.getName());
+                        }
+                        if (tierAlertRule != null) {
+                            ruleNames.add(tierAlertRule);
+                        }
+                        webhookNotifier.notifyFraud(transaction, ruleNames);
                     }
                 } finally {
                     inFlightAlerts.remove(tracker);

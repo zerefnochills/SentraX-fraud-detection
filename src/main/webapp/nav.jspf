@@ -5,9 +5,13 @@
     String navUri = request.getRequestURI() == null ? "" : request.getRequestURI();
     Object openAlertAttr = request.getAttribute("openAlertCount");
     int navOpenAlerts = openAlertAttr instanceof Number ? ((Number) openAlertAttr).intValue() : -1;
+    String csrfToken = CsrfUtil.getToken(request);
 %>
-<header class="topbar">
-    <a class="brand" href="<%= request.getContextPath() %>/dashboard">SentraX</a>
+<header class="topbar" id="appTopbar" data-context-path="<%= HtmlUtil.escape(request.getContextPath()) %>" data-csrf="<%= HtmlUtil.escape(csrfToken) %>">
+    <a class="brand" href="<%= request.getContextPath() %>/dashboard">
+        <span class="brand-pulse" id="navLiveDot" title="SentraX SOC Command Center"></span>
+        SentraX
+    </a>
     <nav>
         <a class="<%= navUri.contains("/dashboard") ? "active" : "" %>" href="<%= request.getContextPath() %>/dashboard">Dashboard</a>
         <a class="<%= navUri.contains("/transaction/new") ? "active" : "" %>" href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
@@ -18,6 +22,7 @@
             <a class="<%= navUri.contains("/admin") ? "active" : "" %>" href="<%= request.getContextPath() %>/admin/users">Admin</a>
         <% } %>
         <a class="<%= navUri.contains("/account/password") ? "active" : "" %>" href="<%= request.getContextPath() %>/account/password">Password</a>
+        <button type="button" id="themeToggleBtn" class="theme-toggle-btn" title="Toggle Dark/Light Theme (T)">Light Mode</button>
         <% if (navUser != null) { %>
             <span class="nav-user">
                 <%= HtmlUtil.escape(navUser.getFullName()) %>
@@ -25,7 +30,7 @@
             </span>
         <% } %>
         <form method="post" action="<%= request.getContextPath() %>/logout" class="nav-logout-form">
-            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
+            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(csrfToken) %>">
             <button type="submit" class="nav-logout-btn">Logout</button>
         </form>
     </nav>

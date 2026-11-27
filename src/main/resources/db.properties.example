@@ -10,3 +10,6 @@ db.pool.minimumIdle=2
 db.pool.connectionTimeoutMs=10000
 db.pool.idleTimeoutMs=300000
 db.pool.maxLifetimeMs=1800000
+
+# Optional outbound webhook URL for real-time fraud alert JSON notifications
+# alert.webhook.url=https://hooks.example.com/sentrax-alerts
