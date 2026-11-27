@@ -3,6 +3,7 @@ package com.synapsecalyx.sentrax.engine;
 import com.synapsecalyx.sentrax.exception.FraudDetectionException;
 import com.synapsecalyx.sentrax.model.Customer;
 import com.synapsecalyx.sentrax.model.RiskLevel;
+import com.synapsecalyx.sentrax.model.RuleConfig;
 import com.synapsecalyx.sentrax.model.Transaction;
 import com.synapsecalyx.sentrax.rules.AmountThresholdRule;
 import com.synapsecalyx.sentrax.rules.FraudRule;
@@ -14,6 +15,7 @@ import com.synapsecalyx.sentrax.rules.VelocityRule;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Combines every registered {@link FraudRule} into a single weighted
@@ -51,22 +53,41 @@ public class RiskScoringEngine {
      * triggered rules, and per-rule breakdown evaluations.
      */
     public ScoringResult score(Transaction transaction, Customer customer, List<Transaction> recentTransactions) {
+        return score(transaction, customer, recentTransactions, Collections.emptyMap());
+    }
+
+    /**
+     * Scores the transaction using dynamic {@link RuleConfig} overrides when present.
+     */
+    public ScoringResult score(Transaction transaction, Customer customer,
+                               List<Transaction> recentTransactions, Map<String, RuleConfig> ruleConfigs) {
         if (transaction == null || customer == null) {
             throw new FraudDetectionException("Transaction and customer must not be null.");
         }
 
+        Map<String, RuleConfig> configs = ruleConfigs == null ? Collections.emptyMap() : ruleConfigs;
         double weightedTotal = 0.0;
         List<FraudRule> triggered = new ArrayList<>();
         List<RuleEvaluation> evaluations = new ArrayList<>();
 
         for (FraudRule rule : rules) {
+            RuleConfig cfg = configs.get(rule.getName());
+            boolean enabled = cfg == null || cfg.isEnabled();
+            double effectiveWeight = cfg != null ? cfg.getWeight() : rule.getWeight();
+
+            if (!enabled) {
+                evaluations.add(new RuleEvaluation(
+                        rule.getName(), effectiveWeight, 0.0, 0.0, false, "Disabled by administrator"));
+                continue;
+            }
+
             double ruleScore;
             try {
                 ruleScore = rule.evaluate(transaction, customer, recentTransactions);
             } catch (RuntimeException ex) {
                 throw new FraudDetectionException("Rule '" + rule.getName() + "' failed to evaluate.", ex);
             }
-            double weightedContribution = ruleScore * rule.getWeight();
+            double weightedContribution = ruleScore * effectiveWeight;
             weightedTotal += weightedContribution;
 
             boolean ruleTriggered = ruleScore >= TRIGGER_THRESHOLD;
@@ -76,7 +97,7 @@ public class RiskScoringEngine {
             String explanation = ruleTriggered ? rule.describeViolation(transaction) : "Within normal baseline";
             evaluations.add(new RuleEvaluation(
                     rule.getName(),
-                    rule.getWeight(),
+                    effectiveWeight,
                     ruleScore,
                     weightedContribution,
                     ruleTriggered,

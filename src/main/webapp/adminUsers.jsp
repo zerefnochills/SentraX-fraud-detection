@@ -1,8 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.model.AppUser, com.synapsecalyx.sentrax.rules.FraudRule, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List" %>
+<%@ page import="com.synapsecalyx.sentrax.model.AppUser, com.synapsecalyx.sentrax.model.AuditLogEntry, com.synapsecalyx.sentrax.model.RuleConfig, com.synapsecalyx.sentrax.rules.FraudRule, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List, java.util.Map, java.time.format.DateTimeFormatter" %>
 <%
+    DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
     List<AppUser> users = (List<AppUser>) request.getAttribute("users");
     List<FraudRule> rules = (List<FraudRule>) request.getAttribute("rules");
+    Map<String, RuleConfig> ruleConfigs = (Map<String, RuleConfig>) request.getAttribute("ruleConfigs");
+    List<AuditLogEntry> auditLogs = (List<AuditLogEntry>) request.getAttribute("auditLogs");
     AppUser current = (AppUser) session.getAttribute("currentUser");
 %>
 <!DOCTYPE html>
@@ -58,22 +61,39 @@
             </section>
 
             <section class="panel panel-spaced">
-                <h3>Registered Fraud Rules</h3>
-                <table>
-                    <thead>
-                    <tr><th>Rule Name</th><th>Weight</th></tr>
-                    </thead>
-                    <tbody>
-                    <% if (rules != null) {
-                        for (FraudRule r : rules) { %>
-                        <tr>
-                            <td><%= HtmlUtil.escape(r.getName()) %></td>
-                            <td><%= String.format("%.0f%%", r.getWeight() * 100) %></td>
-                        </tr>
-                    <%  }
-                    } %>
-                    </tbody>
-                </table>
+                <h3>Dynamic Fraud Rule Configuration</h3>
+                <div class="table-scroll">
+                    <table>
+                        <thead>
+                        <tr><th>Rule Name</th><th>Weight (0–1)</th><th>Enabled</th><th>Save</th></tr>
+                        </thead>
+                        <tbody>
+                        <% if (rules != null) {
+                            for (FraudRule r : rules) {
+                                RuleConfig cfg = ruleConfigs != null ? ruleConfigs.get(r.getName()) : null;
+                                double weight = cfg != null ? cfg.getWeight() : r.getWeight();
+                                boolean enabled = cfg == null || cfg.isEnabled();
+                        %>
+                            <tr>
+                                <td><strong><%= HtmlUtil.escape(r.getName()) %></strong></td>
+                                <td colspan="3">
+                                    <form method="post" action="<%= request.getContextPath() %>/admin/users" class="inline-rule-form">
+                                        <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
+                                        <input type="hidden" name="action" value="updateRule">
+                                        <input type="hidden" name="ruleName" value="<%= HtmlUtil.escape(r.getName()) %>">
+                                        <input type="number" name="weight" step="0.05" min="0" max="1" value="<%= String.format("%.2f", weight) %>" class="rule-weight-input" required>
+                                        <label class="checkbox-inline">
+                                            <input type="checkbox" name="enabled" value="true" <%= enabled ? "checked" : "" %>> Active
+                                        </label>
+                                        <button type="submit" class="btn-inline">Save</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        <%  }
+                        } %>
+                        </tbody>
+                    </table>
+                </div>
             </section>
         </div>
 
@@ -102,6 +122,32 @@
             </form>
         </section>
     </div>
+
+    <section class="panel panel-spaced">
+        <h3>Security &amp; Compliance Audit Trail</h3>
+        <div class="table-scroll">
+            <table>
+                <thead>
+                <tr><th>Time</th><th>Actor</th><th>Action</th><th>Target</th><th>Details</th></tr>
+                </thead>
+                <tbody>
+                <% if (auditLogs == null || auditLogs.isEmpty()) { %>
+                    <tr><td colspan="5" class="empty-state">No audit events recorded yet.</td></tr>
+                <% } else {
+                    for (AuditLogEntry log : auditLogs) { %>
+                    <tr>
+                        <td><%= log.getCreatedAt() != null ? log.getCreatedAt().format(fmt) : "" %></td>
+                        <td><strong><%= HtmlUtil.escape(log.getActor()) %></strong></td>
+                        <td><span class="badge badge-neutral"><%= HtmlUtil.escape(log.getAction()) %></span></td>
+                        <td><%= HtmlUtil.escape(log.getTarget()) %></td>
+                        <td><%= HtmlUtil.escape(log.getDetails()) %></td>
+                    </tr>
+                <%  }
+                } %>
+                </tbody>
+            </table>
+        </div>
+    </section>
 </main>
 </body>
 </html>

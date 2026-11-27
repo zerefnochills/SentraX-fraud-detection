@@ -23,16 +23,17 @@
     <div class="page-header">
         <h2>Fraud Operations Overview</h2>
         <div class="action-row">
+            <button type="button" id="liveRefreshBtn" class="btn-inline btn-secondary" data-metrics-url="<%= request.getContextPath() %>/api/metrics">Live Refresh: Off</button>
             <a class="btn btn-inline" href="<%= request.getContextPath() %>/transaction/new">+ Evaluate Transaction</a>
             <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/export?riskLevel=<%= HtmlUtil.escape(filterRisk) %>&status=<%= HtmlUtil.escape(filterStatus) %>&q=<%= HtmlUtil.escape(filterQuery) %>">Export CSV</a>
         </div>
     </div>
 
     <div class="stat-row">
-        <div class="stat-card safe"><span class="stat-value"><%= request.getAttribute("safeCount") %></span><span>Safe</span></div>
-        <div class="stat-card suspicious"><span class="stat-value"><%= request.getAttribute("suspiciousCount") %></span><span>Suspicious</span></div>
-        <div class="stat-card fraud"><span class="stat-value"><%= request.getAttribute("fraudCount") %></span><span>Fraud</span></div>
-        <div class="stat-card alerts"><span class="stat-value"><%= ((List<?>) request.getAttribute("unresolvedAlerts")).size() %></span><span>Open Alerts</span></div>
+        <div class="stat-card safe"><span id="kpiSafe" class="stat-value"><%= request.getAttribute("safeCount") %></span><span>Safe</span></div>
+        <div class="stat-card suspicious"><span id="kpiSuspicious" class="stat-value"><%= request.getAttribute("suspiciousCount") %></span><span>Suspicious</span></div>
+        <div class="stat-card fraud"><span id="kpiFraud" class="stat-value"><%= request.getAttribute("fraudCount") %></span><span>Fraud</span></div>
+        <div class="stat-card alerts"><span id="kpiOpenAlerts" class="stat-value"><%= ((List<?>) request.getAttribute("unresolvedAlerts")).size() %></span><span>Open Alerts</span></div>
     </div>
 
     <form method="get" action="<%= request.getContextPath() %>/dashboard" class="filter-bar">
@@ -153,5 +154,6 @@
         </div>
     </div>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

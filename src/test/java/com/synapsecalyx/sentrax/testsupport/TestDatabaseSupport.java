@@ -42,6 +42,8 @@ public final class TestDatabaseSupport {
     public static void resetSchema() {
         try (Connection conn = DBConnection.getConnection();
              Statement st = conn.createStatement()) {
+            st.execute("DROP TABLE IF EXISTS audit_log");
+            st.execute("DROP TABLE IF EXISTS fraud_rule_config");
             st.execute("DROP TABLE IF EXISTS alert");
             st.execute("DROP TABLE IF EXISTS transaction");
             st.execute("DROP TABLE IF EXISTS customer");
@@ -91,6 +93,23 @@ public final class TestDatabaseSupport {
                     + "resolved_by VARCHAR(50), "
                     + "resolved_at DATETIME, "
                     + "CONSTRAINT fk_alert_transaction FOREIGN KEY (transaction_id) REFERENCES transaction(id)"
+                    + ")");
+
+            st.execute("CREATE TABLE fraud_rule_config ("
+                    + "rule_name VARCHAR(100) PRIMARY KEY, "
+                    + "weight DOUBLE NOT NULL, "
+                    + "enabled BOOLEAN NOT NULL DEFAULT TRUE, "
+                    + "updated_by VARCHAR(50), "
+                    + "updated_at DATETIME"
+                    + ")");
+
+            st.execute("CREATE TABLE audit_log ("
+                    + "id BIGINT AUTO_INCREMENT PRIMARY KEY, "
+                    + "actor VARCHAR(50) NOT NULL, "
+                    + "action VARCHAR(50) NOT NULL, "
+                    + "target VARCHAR(100), "
+                    + "details VARCHAR(255), "
+                    + "created_at DATETIME NOT NULL"
                     + ")");
         } catch (SQLException e) {
             throw new RuntimeException("Failed to initialize test schema.", e);

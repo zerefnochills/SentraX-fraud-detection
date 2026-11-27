@@ -1,18 +1,23 @@
 package com.synapsecalyx.sentrax.engine;
 
 import com.synapsecalyx.sentrax.dao.AlertDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
+import com.synapsecalyx.sentrax.dao.RuleConfigDAO;
 import com.synapsecalyx.sentrax.dao.TransactionDAO;
 import com.synapsecalyx.sentrax.db.DBConnection;
 import com.synapsecalyx.sentrax.exception.InvalidTransactionException;
 import com.synapsecalyx.sentrax.model.Alert;
 import com.synapsecalyx.sentrax.model.Customer;
 import com.synapsecalyx.sentrax.model.RiskLevel;
+import com.synapsecalyx.sentrax.model.RuleConfig;
 import com.synapsecalyx.sentrax.model.Transaction;
 import com.synapsecalyx.sentrax.rules.FraudRule;
 
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -54,6 +59,8 @@ public class FraudDetectionService implements AutoCloseable {
     private final TransactionDAO transactionDAO;
     private final CustomerDAO customerDAO;
     private final AlertDAO alertDAO;
+    private final RuleConfigDAO ruleConfigDAO;
+    private final AuditLogDAO auditLogDAO;
     private final RiskScoringEngine engine;
     private final TransactionRunner transactionRunner;
     private final ExecutorService alertExecutor;
@@ -61,14 +68,27 @@ public class FraudDetectionService implements AutoCloseable {
     private final AtomicBoolean shuttingDown = new AtomicBoolean(false);
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO, AlertDAO alertDAO) {
-        this(transactionDAO, customerDAO, alertDAO, DBConnection::executeInTransaction);
+        this(transactionDAO, customerDAO, alertDAO, null, null, DBConnection::executeInTransaction);
     }
 
     public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
                                  AlertDAO alertDAO, TransactionRunner transactionRunner) {
+        this(transactionDAO, customerDAO, alertDAO, null, null, transactionRunner);
+    }
+
+    public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
+                                 AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO) {
+        this(transactionDAO, customerDAO, alertDAO, ruleConfigDAO, auditLogDAO, DBConnection::executeInTransaction);
+    }
+
+    public FraudDetectionService(TransactionDAO transactionDAO, CustomerDAO customerDAO,
+                                 AlertDAO alertDAO, RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO,
+                                 TransactionRunner transactionRunner) {
         this.transactionDAO = Objects.requireNonNull(transactionDAO, "transactionDAO must not be null");
         this.customerDAO = Objects.requireNonNull(customerDAO, "customerDAO must not be null");
         this.alertDAO = Objects.requireNonNull(alertDAO, "alertDAO must not be null");
+        this.ruleConfigDAO = ruleConfigDAO;
+        this.auditLogDAO = auditLogDAO;
         this.transactionRunner = Objects.requireNonNull(transactionRunner, "transactionRunner must not be null");
         this.engine = new RiskScoringEngine();
         this.alertExecutor = Executors.newFixedThreadPool(2, new AlertThreadFactory());
@@ -101,8 +121,11 @@ public class FraudDetectionService implements AutoCloseable {
                                 "No customer found with id " + transaction.getCustomerId()));
 
                 List<Transaction> history = transactionDAO.findRecentByCustomer(customer.getId(), 20);
+                Map<String, RuleConfig> ruleConfigs = ruleConfigDAO != null
+                        ? ruleConfigDAO.findAllAsMap()
+                        : Collections.emptyMap();
 
-                RiskScoringEngine.ScoringResult result = engine.score(transaction, customer, history);
+                RiskScoringEngine.ScoringResult result = engine.score(transaction, customer, history, ruleConfigs);
 
                 transaction.setRiskScore(result.getScore());
                 transaction.setRiskLevel(result.getLevel());
@@ -140,6 +163,10 @@ public class FraudDetectionService implements AutoCloseable {
                     .orElseThrow(() -> new IllegalArgumentException("Transaction not found: " + transactionId));
             transactionDAO.updateDisposition(existing.getId(), disposition, reviewedBy, resolutionNote);
             alertDAO.resolveByTransaction(existing.getId(), reviewedBy);
+            if (auditLogDAO != null) {
+                auditLogDAO.record(reviewedBy, "CASE_DISPOSITION",
+                        "txn#" + existing.getId(), disposition.name());
+            }
             return transactionDAO.findById(existing.getId()).orElse(existing);
         });
     }

@@ -2,6 +2,8 @@ package com.synapsecalyx.sentrax.servlet;
 
 import com.synapsecalyx.sentrax.dao.AlertDAO;
 import com.synapsecalyx.sentrax.dao.AlertDAOImpl;
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
 import com.synapsecalyx.sentrax.dao.CustomerDAOImpl;
 import com.synapsecalyx.sentrax.dao.TransactionDAO;
@@ -27,19 +29,26 @@ public class AlertServlet extends HttpServlet {
     private final AlertDAO alertDAO;
     private final TransactionDAO transactionDAO;
     private final CustomerDAO customerDAO;
+    private final AuditLogDAO auditLogDAO;
 
     public AlertServlet() {
-        this(new AlertDAOImpl(), new TransactionDAOImpl(), new CustomerDAOImpl());
+        this(new AlertDAOImpl(), new TransactionDAOImpl(), new CustomerDAOImpl(), new AuditLogDAOImpl());
     }
 
     public AlertServlet(AlertDAO alertDAO) {
-        this(alertDAO, new TransactionDAOImpl(), new CustomerDAOImpl());
+        this(alertDAO, new TransactionDAOImpl(), new CustomerDAOImpl(), new AuditLogDAOImpl());
     }
 
     public AlertServlet(AlertDAO alertDAO, TransactionDAO transactionDAO, CustomerDAO customerDAO) {
+        this(alertDAO, transactionDAO, customerDAO, new AuditLogDAOImpl());
+    }
+
+    public AlertServlet(AlertDAO alertDAO, TransactionDAO transactionDAO,
+                        CustomerDAO customerDAO, AuditLogDAO auditLogDAO) {
         this.alertDAO = alertDAO;
         this.transactionDAO = transactionDAO;
         this.customerDAO = customerDAO;
+        this.auditLogDAO = auditLogDAO;
     }
 
     @Override
@@ -83,6 +92,8 @@ public class AlertServlet extends HttpServlet {
 
         AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
         alertDAO.resolve(alertId, current.getUsername());
+        ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "ALERT_RESOLVED",
+                "alert#" + alertId, "Marked resolved");
 
         resp.sendRedirect(req.getContextPath() + "/alerts");
     }

@@ -415,3 +415,27 @@ tr.row-suspicious { background: #fffbeb; }
 }
 
 .kv-item .kv-value { font-weight: 600; font-size: 0.94rem; }
+
+.inline-rule-form {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+.rule-weight-input {
+    width: 90px;
+}
+
+.checkbox-inline {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-weight: 500;
+    color: var(--text);
+}
+
+.checkbox-inline input {
+    width: auto;
+}

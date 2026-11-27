@@ -29,7 +29,7 @@ public class SecurityHeadersFilter implements Filter {
             resp.setHeader("X-Frame-Options", "DENY");
             resp.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
             resp.setHeader("Content-Security-Policy",
-                    "default-src 'self'; style-src 'self'; script-src 'self'; "
+                    "default-src 'self'; style-src 'self'; script-src 'self'; connect-src 'self'; "
                             + "img-src 'self' data:; form-action 'self'; frame-ancestors 'none'");
         }
         chain.doFilter(request, response);

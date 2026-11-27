@@ -25,7 +25,8 @@
 
         <button type="submit">Log in</button>
     </form>
-    <p class="hint">Demo login: <strong>analyst</strong> / <strong>analyst123</strong></p>
+    <p class="hint">Demo analyst: <strong>analyst</strong> / <strong>analyst123</strong><br>
+        Demo admin: <strong>admin</strong> / <strong>admin123</strong></p>
 </div>
 </body>
 </html>

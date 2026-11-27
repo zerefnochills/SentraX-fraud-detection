@@ -2,9 +2,15 @@ package com.synapsecalyx.sentrax.servlet;
 
 import com.synapsecalyx.sentrax.dao.AppUserDAO;
 import com.synapsecalyx.sentrax.dao.AppUserDAOImpl;
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
+import com.synapsecalyx.sentrax.dao.RuleConfigDAO;
+import com.synapsecalyx.sentrax.dao.RuleConfigDAOImpl;
 import com.synapsecalyx.sentrax.engine.RiskScoringEngine;
 import com.synapsecalyx.sentrax.model.AppUser;
 import com.synapsecalyx.sentrax.model.Role;
+import com.synapsecalyx.sentrax.model.RuleConfig;
+import com.synapsecalyx.sentrax.rules.FraudRule;
 import com.synapsecalyx.sentrax.util.PasswordUtil;
 
 import javax.servlet.ServletException;
@@ -13,24 +19,37 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.time.LocalDateTime;
+import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
- * Administrator console for creating/removing dashboard users and inspecting
- * active fraud scoring rules and weights. Restricted to {@link Role#ADMIN}.
+ * Administrator console for managing dashboard users, tuning fraud rule
+ * weights/toggles, and reviewing the security audit trail. Restricted to {@link Role#ADMIN}.
  */
 @WebServlet("/admin/users")
 public class AdminUserServlet extends HttpServlet {
 
     private final AppUserDAO appUserDAO;
     private final RiskScoringEngine scoringEngine;
+    private final RuleConfigDAO ruleConfigDAO;
+    private final AuditLogDAO auditLogDAO;
 
     public AdminUserServlet() {
-        this(new AppUserDAOImpl(), new RiskScoringEngine());
+        this(new AppUserDAOImpl(), new RiskScoringEngine(), new RuleConfigDAOImpl(), new AuditLogDAOImpl());
     }
 
     public AdminUserServlet(AppUserDAO appUserDAO, RiskScoringEngine scoringEngine) {
+        this(appUserDAO, scoringEngine, new RuleConfigDAOImpl(), new AuditLogDAOImpl());
+    }
+
+    public AdminUserServlet(AppUserDAO appUserDAO, RiskScoringEngine scoringEngine,
+                            RuleConfigDAO ruleConfigDAO, AuditLogDAO auditLogDAO) {
         this.appUserDAO = appUserDAO;
         this.scoringEngine = scoringEngine;
+        this.ruleConfigDAO = ruleConfigDAO;
+        this.auditLogDAO = auditLogDAO;
     }
 
     @Override
@@ -40,6 +59,9 @@ public class AdminUserServlet extends HttpServlet {
         }
         req.setAttribute("users", appUserDAO.findAll());
         req.setAttribute("rules", scoringEngine.getRules());
+        Map<String, RuleConfig> ruleConfigs = ruleConfigDAO.findAllAsMap();
+        req.setAttribute("ruleConfigs", ruleConfigs);
+        req.setAttribute("auditLogs", auditLogDAO.findRecent(25));
         req.getRequestDispatcher("/adminUsers.jsp").forward(req, resp);
     }
 
@@ -53,23 +75,75 @@ public class AdminUserServlet extends HttpServlet {
         AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
 
         if ("delete".equalsIgnoreCase(action)) {
-            long targetId;
-            try {
-                targetId = Long.parseLong(req.getParameter("userId"));
-            } catch (NumberFormatException ex) {
-                resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid user ID.");
-                return;
-            }
-            if (targetId == current.getId()) {
-                req.setAttribute("error", "You cannot delete your own active account.");
-                doGet(req, resp);
-                return;
-            }
-            appUserDAO.deleteById(targetId);
-            resp.sendRedirect(req.getContextPath() + "/admin/users");
+            handleDeleteUser(req, resp, current);
             return;
         }
 
+        if ("updateRule".equalsIgnoreCase(action)) {
+            handleUpdateRule(req, resp, current);
+            return;
+        }
+
+        handleCreateUser(req, resp, current);
+    }
+
+    private void handleDeleteUser(HttpServletRequest req, HttpServletResponse resp, AppUser current)
+            throws ServletException, IOException {
+        long targetId;
+        try {
+            targetId = Long.parseLong(req.getParameter("userId"));
+        } catch (NumberFormatException ex) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid user ID.");
+            return;
+        }
+        if (targetId == current.getId()) {
+            req.setAttribute("error", "You cannot delete your own active account.");
+            doGet(req, resp);
+            return;
+        }
+        String deletedName = appUserDAO.findById(targetId).map(AppUser::getUsername).orElse("id:" + targetId);
+        appUserDAO.deleteById(targetId);
+        ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "USER_DELETED", deletedName,
+                "Removed dashboard account");
+        resp.sendRedirect(req.getContextPath() + "/admin/users");
+    }
+
+    private void handleUpdateRule(HttpServletRequest req, HttpServletResponse resp, AppUser current)
+            throws ServletException, IOException {
+        String ruleName = trimOrEmpty(req.getParameter("ruleName"));
+        Set<String> validRules = scoringEngine.getRules().stream()
+                .map(FraudRule::getName)
+                .collect(Collectors.toSet());
+        if (!validRules.contains(ruleName)) {
+            req.setAttribute("error", "Unknown fraud rule: " + ruleName);
+            doGet(req, resp);
+            return;
+        }
+
+        double weight;
+        try {
+            weight = Double.parseDouble(req.getParameter("weight"));
+        } catch (NumberFormatException | NullPointerException ex) {
+            req.setAttribute("error", "Rule weight must be a decimal between 0.0 and 1.0.");
+            doGet(req, resp);
+            return;
+        }
+        if (weight < 0.0 || weight > 1.0) {
+            req.setAttribute("error", "Rule weight must be between 0.0 and 1.0.");
+            doGet(req, resp);
+            return;
+        }
+
+        boolean enabled = "true".equalsIgnoreCase(req.getParameter("enabled"))
+                || "on".equalsIgnoreCase(req.getParameter("enabled"));
+        ruleConfigDAO.saveOrUpdate(new RuleConfig(ruleName, weight, enabled, current.getUsername(), LocalDateTime.now()));
+        ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "RULE_UPDATED", ruleName,
+                String.format("weight=%.2f, enabled=%s", weight, enabled));
+        resp.sendRedirect(req.getContextPath() + "/admin/users");
+    }
+
+    private void handleCreateUser(HttpServletRequest req, HttpServletResponse resp, AppUser current)
+            throws ServletException, IOException {
         String username = trimOrEmpty(req.getParameter("username"));
         String fullName = trimOrEmpty(req.getParameter("fullName"));
         String password = req.getParameter("password");
@@ -92,6 +166,8 @@ public class AdminUserServlet extends HttpServlet {
         }
 
         appUserDAO.save(new AppUser(0, username, PasswordUtil.hash(password), fullName, role));
+        ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "USER_CREATED", username,
+                "Role " + role.name());
         resp.sendRedirect(req.getContextPath() + "/admin/users");
     }
 

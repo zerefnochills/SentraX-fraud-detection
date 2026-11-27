@@ -1,9 +1,12 @@
 package com.synapsecalyx.sentrax.servlet;
 
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
 import com.synapsecalyx.sentrax.dao.CustomerDAOImpl;
 import com.synapsecalyx.sentrax.dao.TransactionDAO;
 import com.synapsecalyx.sentrax.dao.TransactionDAOImpl;
+import com.synapsecalyx.sentrax.model.AppUser;
 import com.synapsecalyx.sentrax.model.Customer;
 import com.synapsecalyx.sentrax.model.RiskLevel;
 import com.synapsecalyx.sentrax.model.Transaction;
@@ -27,14 +30,20 @@ public class TransactionExportServlet extends HttpServlet {
 
     private final TransactionDAO transactionDAO;
     private final CustomerDAO customerDAO;
+    private final AuditLogDAO auditLogDAO;
 
     public TransactionExportServlet() {
-        this(new TransactionDAOImpl(), new CustomerDAOImpl());
+        this(new TransactionDAOImpl(), new CustomerDAOImpl(), new AuditLogDAOImpl());
     }
 
     public TransactionExportServlet(TransactionDAO transactionDAO, CustomerDAO customerDAO) {
+        this(transactionDAO, customerDAO, new AuditLogDAOImpl());
+    }
+
+    public TransactionExportServlet(TransactionDAO transactionDAO, CustomerDAO customerDAO, AuditLogDAO auditLogDAO) {
         this.transactionDAO = transactionDAO;
         this.customerDAO = customerDAO;
+        this.auditLogDAO = auditLogDAO;
     }
 
     @Override
@@ -83,5 +92,8 @@ public class TransactionExportServlet extends HttpServlet {
             out.println(HtmlUtil.escapeCsvCell(t.getReviewedBy()));
         }
         out.flush();
+        AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
+        ServletSupport.recordAudit(auditLogDAO, current != null ? current.getUsername() : "system",
+                "CSV_EXPORTED", "transactions", rows.size() + " rows");
     }
 }

@@ -43,13 +43,18 @@ public class PasswordUtilTest {
     }
 
     @Test
-    public void schemaDemoAnalystHashMatchesDemoPassword() throws Exception {
+    public void schemaDemoAnalystAndAdminHashesMatchDemoPasswords() throws Exception {
         String schemaSql = Files.readString(Path.of("schema.sql"));
-        int start = schemaSql.indexOf("$2a$");
-        assertTrue("schema.sql should contain a BCrypt hash for demo user", start > 0);
-        String hash = schemaSql.substring(start, start + 60);
+        int first = schemaSql.indexOf("$2a$");
+        assertTrue("schema.sql should contain BCrypt hash for demo analyst", first > 0);
+        String analystHash = schemaSql.substring(first, first + 60);
+        assertTrue("schema.sql analyst hash must verify against 'analyst123'",
+                PasswordUtil.matches("analyst123", analystHash));
 
-        assertTrue("schema.sql demo hash must verify against 'analyst123'",
-                PasswordUtil.matches("analyst123", hash));
+        int second = schemaSql.indexOf("$2a$", first + 60);
+        assertTrue("schema.sql should contain BCrypt hash for demo admin", second > first);
+        String adminHash = schemaSql.substring(second, second + 60);
+        assertTrue("schema.sql admin hash must verify against 'admin123'",
+                PasswordUtil.matches("admin123", adminHash));
     }
 }

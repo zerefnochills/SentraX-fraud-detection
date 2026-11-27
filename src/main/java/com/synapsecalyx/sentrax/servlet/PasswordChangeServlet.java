@@ -2,6 +2,8 @@ package com.synapsecalyx.sentrax.servlet;
 
 import com.synapsecalyx.sentrax.dao.AppUserDAO;
 import com.synapsecalyx.sentrax.dao.AppUserDAOImpl;
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
 import com.synapsecalyx.sentrax.model.AppUser;
 import com.synapsecalyx.sentrax.util.PasswordUtil;
 
@@ -19,13 +21,19 @@ public class PasswordChangeServlet extends HttpServlet {
     private static final int MIN_PASSWORD_LENGTH = 8;
 
     private final AppUserDAO appUserDAO;
+    private final AuditLogDAO auditLogDAO;
 
     public PasswordChangeServlet() {
-        this(new AppUserDAOImpl());
+        this(new AppUserDAOImpl(), new AuditLogDAOImpl());
     }
 
     public PasswordChangeServlet(AppUserDAO appUserDAO) {
+        this(appUserDAO, new AuditLogDAOImpl());
+    }
+
+    public PasswordChangeServlet(AppUserDAO appUserDAO, AuditLogDAO auditLogDAO) {
         this.appUserDAO = appUserDAO;
+        this.auditLogDAO = auditLogDAO;
     }
 
     @Override
@@ -68,6 +76,8 @@ public class PasswordChangeServlet extends HttpServlet {
         appUserDAO.updatePasswordHash(freshUser.getId(), updatedHash);
         freshUser.setPasswordHash(updatedHash);
         req.getSession().setAttribute("currentUser", freshUser);
+        ServletSupport.recordAudit(auditLogDAO, freshUser.getUsername(), "PASSWORD_CHANGED",
+                freshUser.getUsername(), "User rotated password");
         req.setAttribute("success", "Password updated successfully.");
         req.getRequestDispatcher("/changePassword.jsp").forward(req, resp);
     }

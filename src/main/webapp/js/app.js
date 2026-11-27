@@ -49,4 +49,42 @@ document.addEventListener('DOMContentLoaded', function () {
             document.getElementById('deviceId').value = 'DEV-UNTRUSTED-99';
         });
     }
+
+    var liveBtn = document.getElementById('liveRefreshBtn');
+    var pollHandle = null;
+
+    function fetchMetrics(url) {
+        fetch(url, { credentials: 'same-origin' })
+            .then(function (resp) { return resp.ok ? resp.json() : null; })
+            .then(function (data) {
+                if (!data) return;
+                var safeEl = document.getElementById('kpiSafe');
+                var suspEl = document.getElementById('kpiSuspicious');
+                var fraudEl = document.getElementById('kpiFraud');
+                var alertEl = document.getElementById('kpiOpenAlerts');
+                if (safeEl) safeEl.textContent = data.safeCount;
+                if (suspEl) suspEl.textContent = data.suspiciousCount;
+                if (fraudEl) fraudEl.textContent = data.fraudCount;
+                if (alertEl) alertEl.textContent = data.openAlertCount;
+            })
+            .catch(function () { /* keep current values on transient network error */ });
+    }
+
+    if (liveBtn) {
+        liveBtn.addEventListener('click', function () {
+            var metricsUrl = liveBtn.getAttribute('data-metrics-url');
+            if (!metricsUrl) return;
+            if (pollHandle === null) {
+                fetchMetrics(metricsUrl);
+                pollHandle = window.setInterval(function () { fetchMetrics(metricsUrl); }, 10000);
+                liveBtn.textContent = 'Live Refresh: On';
+                liveBtn.classList.remove('btn-secondary');
+            } else {
+                window.clearInterval(pollHandle);
+                pollHandle = null;
+                liveBtn.textContent = 'Live Refresh: Off';
+                liveBtn.classList.add('btn-secondary');
+            }
+        });
+    }
 });

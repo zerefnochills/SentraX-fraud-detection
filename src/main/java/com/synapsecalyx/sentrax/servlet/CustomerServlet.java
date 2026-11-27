@@ -1,9 +1,12 @@
 package com.synapsecalyx.sentrax.servlet;
 
+import com.synapsecalyx.sentrax.dao.AuditLogDAO;
+import com.synapsecalyx.sentrax.dao.AuditLogDAOImpl;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
 import com.synapsecalyx.sentrax.dao.CustomerDAOImpl;
 import com.synapsecalyx.sentrax.dao.TransactionDAO;
 import com.synapsecalyx.sentrax.dao.TransactionDAOImpl;
+import com.synapsecalyx.sentrax.model.AppUser;
 import com.synapsecalyx.sentrax.model.Customer;
 import com.synapsecalyx.sentrax.model.Transaction;
 
@@ -24,14 +27,20 @@ public class CustomerServlet extends HttpServlet {
 
     private final CustomerDAO customerDAO;
     private final TransactionDAO transactionDAO;
+    private final AuditLogDAO auditLogDAO;
 
     public CustomerServlet() {
-        this(new CustomerDAOImpl(), new TransactionDAOImpl());
+        this(new CustomerDAOImpl(), new TransactionDAOImpl(), new AuditLogDAOImpl());
     }
 
     public CustomerServlet(CustomerDAO customerDAO, TransactionDAO transactionDAO) {
+        this(customerDAO, transactionDAO, new AuditLogDAOImpl());
+    }
+
+    public CustomerServlet(CustomerDAO customerDAO, TransactionDAO transactionDAO, AuditLogDAO auditLogDAO) {
         this.customerDAO = customerDAO;
         this.transactionDAO = transactionDAO;
+        this.auditLogDAO = auditLogDAO;
     }
 
     @Override
@@ -74,7 +83,10 @@ public class CustomerServlet extends HttpServlet {
             return;
         }
 
-        customerDAO.save(new Customer(0, fullName, email, homeLocation, deviceId));
+        Customer saved = customerDAO.save(new Customer(0, fullName, email, homeLocation, deviceId));
+        AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
+        ServletSupport.recordAudit(auditLogDAO, current != null ? current.getUsername() : "system",
+                "CUSTOMER_CREATED", "customer#" + saved.getId(), fullName);
         resp.sendRedirect(req.getContextPath() + "/customers");
     }
 

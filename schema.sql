@@ -50,14 +50,40 @@ CREATE TABLE IF NOT EXISTS alert (
     CONSTRAINT fk_alert_transaction FOREIGN KEY (transaction_id) REFERENCES transaction(id)
 );
 
+CREATE TABLE IF NOT EXISTS fraud_rule_config (
+    rule_name   VARCHAR(100) PRIMARY KEY,
+    weight      DOUBLE NOT NULL,
+    enabled     BOOLEAN NOT NULL DEFAULT TRUE,
+    updated_by  VARCHAR(50),
+    updated_at  DATETIME
+);
+
+CREATE TABLE IF NOT EXISTS audit_log (
+    id          BIGINT AUTO_INCREMENT PRIMARY KEY,
+    actor       VARCHAR(50) NOT NULL,
+    action      VARCHAR(50) NOT NULL,
+    target      VARCHAR(100),
+    details     VARCHAR(255),
+    created_at  DATETIME NOT NULL
+);
+
 -- ---------------------------------------------------------------------
 -- Demo data
 -- ---------------------------------------------------------------------
 
--- Demo login: username "analyst", password "analyst123"
--- (hash below is BCrypt cost 12, matching PasswordUtil.hash)
+-- Demo logins:
+--   analyst / analyst123 (ANALYST)
+--   admin   / admin123   (ADMIN)
 INSERT INTO app_user (username, password_hash, full_name, role) VALUES
-('analyst', '$2a$12$MdHUYJoOWOxgm5ucyjU3ReR.9encnUveUlXDCF19RvOxLx4OFupVe', 'Deepak (Analyst)', 'ANALYST');
+('analyst', '$2a$12$MdHUYJoOWOxgm5ucyjU3ReR.9encnUveUlXDCF19RvOxLx4OFupVe', 'Deepak (Analyst)', 'ANALYST'),
+('admin',   '$2a$12$Un6ZIak9RxBwoFFEEe/UZOLQ.Kn4jkkUXHT9zYDmxnFuTTrqNJzAW', 'Deepak (Admin)',   'ADMIN');
+
+INSERT INTO fraud_rule_config (rule_name, weight, enabled, updated_by, updated_at) VALUES
+('Amount Threshold',     0.30, TRUE, 'system', NOW()),
+('Transaction Velocity', 0.25, TRUE, 'system', NOW()),
+('Location Mismatch',    0.20, TRUE, 'system', NOW()),
+('Odd Hour',             0.10, TRUE, 'system', NOW()),
+('New Device',           0.15, TRUE, 'system', NOW());
 
 INSERT INTO customer (full_name, email, home_location, registered_device_id) VALUES
 ('Ravi Kumar',   'ravi.kumar@example.com',   'Noida',    'DEV-1001'),

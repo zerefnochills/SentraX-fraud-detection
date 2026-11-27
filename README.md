@@ -56,23 +56,28 @@ sentrax/
 ├── src/main/resources/
 │   └── db.properties.example   ← copy to db.properties with local MySQL credentials
 ├── src/main/java/com/synapsecalyx/sentrax/
-│   ├── model/                  ← Transaction, Customer, Alert, AppUser, RiskLevel, Role
+│   ├── model/                  ← Transaction, Customer, Alert, AppUser, RuleConfig, AuditLogEntry, RiskLevel, Role
 │   ├── exception/               ← InvalidTransactionException, FraudDetectionException
 │   ├── rules/                   ← FraudRule interface + AbstractFraudRule + 5 concrete rules
-│   ├── engine/                  ← RiskScoringEngine, FraudDetectionService (graceful thread shutdown)
-│   ├── dao/                     ← GenericDAO<T,ID> + Transaction/Customer/Alert/AppUser DAOs
+│   ├── engine/                  ← RiskScoringEngine (per-rule breakdown + dynamic config), FraudDetectionService
+│   ├── dao/                     ← GenericDAO<T,ID> + Transaction/Customer/Alert/AppUser/RuleConfig/AuditLog DAOs
 │   ├── db/                      ← DBConnection (HikariCP pool + ACID transaction runner)
-│   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil (synchronizer tokens)
-│   └── servlet/                 ← Login, Logout, Dashboard, Transaction, Alert servlets, CsrfFilter, AppLifecycleListener
+│   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil, HtmlUtil (XSS/CSV), LoginRateLimiter
+│   └── servlet/                 ← Login, Logout, Dashboard, Transaction, TransactionDetail, TransactionExport,
+│                                   Alert, Customer, PasswordChange, AdminUser, Metrics servlets,
+│                                   SecurityHeadersFilter, CsrfFilter, AuthFilter, AppLifecycleListener
 ├── src/main/webapp/
-│   ├── WEB-INF/web.xml
+│   ├── WEB-INF/web.xml          ← ordered filter chain + session/error config
 │   ├── css/style.css
-│   └── *.jsp                    ← login, dashboard, newTransaction, transactionResult, alerts, error
+│   ├── js/app.js                ← CSP-compliant baseline quick-fill & live KPI auto-refresh
+│   └── *.jsp                    ← login, dashboard, newTransaction, transactionResult, transactionDetail,
+│                                   alerts, customers, customerDetail, changePassword, adminUsers, error
 └── src/test/java/com/synapsecalyx/sentrax/
     ├── engine/                  ← RiskScoringEngineTest, ConcurrentFraudDetectionIntegrationTest
     ├── db/                      ← DatabaseTransactionIntegrationTest
-    ├── servlet/                 ← AuthenticationAndCsrfIntegrationTest
-    └── util/                    ← PasswordUtilTest
+    ├── servlet/                 ← AuthenticationAndCsrfIntegrationTest, SecurityAndAuthFilterIntegrationTest,
+    │                               WorkflowIntegrationTest, Stage4IntegrationTest
+    └── util/                    ← PasswordUtilTest, HtmlUtilTest
 ```
 
 ## How the risk score works
@@ -105,10 +110,11 @@ else in the codebase needs to change.
    ```bash
    mysql -u root -p < schema.sql
    ```
-   This creates the `sentrax` database, its four tables, and a demo
-   login (`analyst` / `analyst123`) plus three demo customers with a
-   little transaction history so new submissions have something to
-   compare against.
+   This creates the `sentrax` database, its six tables (`app_user`,
+   `customer`, `transaction`, `alert`, `fraud_rule_config`, `audit_log`),
+   demo logins (`analyst` / `analyst123` and `admin` / `admin123`),
+   seeded fraud rule weights, and three demo customers with transaction
+   history.
 
 2. **Configure the connection**
    Copy `src/main/resources/db.properties.example` to `src/main/resources/db.properties`
@@ -127,10 +133,10 @@ else in the codebase needs to change.
    http://localhost:8080/sentrax/
    ```
 
-5. **Log in** with `analyst` / `analyst123`, then use **New Transaction**
-   to submit one. Try a small amount from the customer's home location
-   first (comes back Safe), then a very large amount from an unfamiliar
-   location and device (comes back Fraud, and an alert appears).
+5. **Log in** with `analyst` / `analyst123` (or `admin` / `admin123` for the Admin Console), then use **New Transaction**
+   to submit one (or click **Simulate Anomaly**). Inspect the per-rule
+   breakdown, investigate cases from the dashboard, manage customers, or
+   tune rule weights and view the audit trail in **Admin**.
 
 6. **Run the tests**
    ```bash
@@ -148,8 +154,8 @@ else in the codebase needs to change.
 
 ## Production hardening & design notes
 
-- **Salted password hashing**: `PasswordUtil` uses BCrypt (`jbcrypt`, cost 12) with automatic per-user random salting and constant-time verification.
-- **Connection pooling & ACID transactions**: `DBConnection` manages a HikariCP `HikariDataSource` and provides `executeInTransaction(...)` so multi-DAO operations commit or roll back atomically.
-- **CSRF & session protection**: `CsrfFilter` and `CsrfUtil` enforce synchronizer tokens on state-changing requests (`POST` forms including `/logout`), and `LoginServlet` regenerates the session ID and rotates the CSRF token on login.
+- **Salted password hashing & login protection**: `PasswordUtil` uses BCrypt (`jbcrypt`, cost 12) with per-user random salting and constant-time verification; `LoginRateLimiter` enforces temporary lockouts after repeated failed attempts.
+- **Connection pooling & ACID transactions**: `DBConnection` manages a HikariCP `HikariDataSource` and provides `executeInTransaction(...)` so multi-DAO operations (like case disposition + alert closure) commit or roll back atomically.
+- **CSRF, XSS & header protection**: `SecurityHeadersFilter`, `CsrfFilter`, `AuthFilter`, `CsrfUtil`, and `HtmlUtil` enforce strict CSP/frame headers, synchronizer CSRF tokens on state-changing requests, role-based access (`ANALYST`/`ADMIN`), HTML escaping, and CSV formula-injection protection.
 - **Lifecycle & thread shutdown**: `AppLifecycleListener` awaits termination of background alert worker threads in `FraudDetectionService` before closing the HikariCP pool on container undeploy.
-- **Rule-based scoring**: Fraud detection is rule-based rather than a trained ML model, keeping every score explainable in Java; the five rules mirror standard fraud ML features (amount deviation, velocity, location, time, device).
+- **Configurable rules, audit trail & telemetry**: Admins can toggle rules and adjust weights live (`RuleConfigDAO`), inspect security/compliance events (`AuditLogDAO`), and analysts can export filtered CSVs or enable live KPI polling via `/api/metrics`.
