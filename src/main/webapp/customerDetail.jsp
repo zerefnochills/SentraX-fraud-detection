@@ -1,10 +1,11 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.model.Customer, com.synapsecalyx.sentrax.model.Transaction, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List, java.time.format.DateTimeFormatter" %>
+<%@ page import="com.synapsecalyx.sentrax.model.Customer, com.synapsecalyx.sentrax.model.Transaction, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil, java.util.List, java.time.format.DateTimeFormatter" %>
 <%
     DateTimeFormatter fmt = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm");
     Customer customer = (Customer) request.getAttribute("customer");
     List<Transaction> history = (List<Transaction>) request.getAttribute("history");
     double averageSpend = (Double) request.getAttribute("averageSpend");
+    boolean updated = Boolean.TRUE.equals(request.getAttribute("updated"));
 %>
 <!DOCTYPE html>
 <html>
@@ -21,6 +22,10 @@
         <a class="link-btn" href="<%= request.getContextPath() %>/customers">&larr; All customers</a>
     </div>
 
+    <% if (updated) { %>
+        <p class="success-text">Customer risk tier updated.</p>
+    <% } %>
+
     <div class="kv-grid">
         <div class="kv-item">
             <span class="kv-label">Email</span>
@@ -35,12 +40,30 @@
             <span class="kv-value"><%= HtmlUtil.escape(customer.getRegisteredDeviceId()) %></span>
         </div>
         <div class="kv-item">
+            <span class="kv-label">Risk Tier</span>
+            <span class="kv-value"><span class="badge badge-<%= customer.getRiskTier().name().toLowerCase() %>"><%= HtmlUtil.escape(customer.getRiskTier().name()) %></span></span>
+        </div>
+        <div class="kv-item">
             <span class="kv-label">Average Spend (<%= history.size() %> txns)</span>
             <span class="kv-value"><%= String.format("%.2f", averageSpend) %> INR</span>
         </div>
     </div>
 
     <section class="panel">
+        <h3>Watchlist &amp; Account Controls</h3>
+        <form method="post" action="<%= request.getContextPath() %>/customers/detail" class="inline-rule-form">
+            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
+            <input type="hidden" name="customerId" value="<%= customer.getId() %>">
+            <select name="riskTier">
+                <option value="STANDARD" <%= customer.getRiskTier() == Customer.RiskTier.STANDARD ? "selected" : "" %>>STANDARD (Normal scoring)</option>
+                <option value="WATCHLIST" <%= customer.getRiskTier() == Customer.RiskTier.WATCHLIST ? "selected" : "" %>>WATCHLIST (+15 risk uplift)</option>
+                <option value="BLOCKED" <%= customer.getRiskTier() == Customer.RiskTier.BLOCKED ? "selected" : "" %>>BLOCKED (Auto-flag all activity)</option>
+            </select>
+            <button type="submit" class="btn-inline">Update Risk Tier</button>
+        </form>
+    </section>
+
+    <section class="panel panel-spaced">
         <h3>Transaction History</h3>
         <div class="table-scroll">
             <table>

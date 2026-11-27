@@ -64,19 +64,20 @@ sentrax/
 │   ├── db/                      ← DBConnection (HikariCP pool + ACID transaction runner)
 │   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil, HtmlUtil (XSS/CSV), LoginRateLimiter
 │   └── servlet/                 ← Login, Logout, Dashboard, Transaction, TransactionDetail, TransactionExport,
-│                                   Alert, Customer, PasswordChange, AdminUser, Metrics servlets,
+│                                   BatchImport, Alert, Customer, PasswordChange, AdminUser, Metrics servlets,
 │                                   SecurityHeadersFilter, CsrfFilter, AuthFilter, AppLifecycleListener
 ├── src/main/webapp/
 │   ├── WEB-INF/web.xml          ← ordered filter chain + session/error config
 │   ├── css/style.css
-│   ├── js/app.js                ← CSP-compliant baseline quick-fill & live KPI auto-refresh
-│   └── *.jsp                    ← login, dashboard, newTransaction, transactionResult, transactionDetail,
-│                                   alerts, customers, customerDetail, changePassword, adminUsers, error
+│   ├── js/app.js                ← CSP-compliant baseline quick-fill, batch sample, bulk select & live KPI refresh
+│   └── *.jsp                    ← login, dashboard, newTransaction, importTransactions, transactionResult,
+│                                   transactionDetail, alerts, customers, customerDetail, changePassword,
+│                                   adminUsers, error
 └── src/test/java/com/synapsecalyx/sentrax/
     ├── engine/                  ← RiskScoringEngineTest, ConcurrentFraudDetectionIntegrationTest
     ├── db/                      ← DatabaseTransactionIntegrationTest
     ├── servlet/                 ← AuthenticationAndCsrfIntegrationTest, SecurityAndAuthFilterIntegrationTest,
-    │                               WorkflowIntegrationTest, Stage4IntegrationTest
+    │                               WorkflowIntegrationTest, Stage4IntegrationTest, Stage5IntegrationTest
     └── util/                    ← PasswordUtilTest, HtmlUtilTest
 ```
 
@@ -159,3 +160,4 @@ else in the codebase needs to change.
 - **CSRF, XSS & header protection**: `SecurityHeadersFilter`, `CsrfFilter`, `AuthFilter`, `CsrfUtil`, and `HtmlUtil` enforce strict CSP/frame headers, synchronizer CSRF tokens on state-changing requests, role-based access (`ANALYST`/`ADMIN`), HTML escaping, and CSV formula-injection protection.
 - **Lifecycle & thread shutdown**: `AppLifecycleListener` awaits termination of background alert worker threads in `FraudDetectionService` before closing the HikariCP pool on container undeploy.
 - **Configurable rules, audit trail & telemetry**: Admins can toggle rules and adjust weights live (`RuleConfigDAO`), inspect security/compliance events (`AuditLogDAO`), and analysts can export filtered CSVs or enable live KPI polling via `/api/metrics`.
+- **Batch ingestion, bulk triage & customer risk tiers**: Analysts can import comma-separated transaction batches (`/transactions/import`), bulk-resolve open alerts atomically, view per-rule trigger analytics, and escalate customers across `STANDARD`, `WATCHLIST`, and `BLOCKED` tiers.

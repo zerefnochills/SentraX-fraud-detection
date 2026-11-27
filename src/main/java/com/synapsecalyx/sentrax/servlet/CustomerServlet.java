@@ -72,10 +72,20 @@ public class CustomerServlet extends HttpServlet {
             return;
         }
 
+        String uri = req.getRequestURI();
+        if (uri != null && uri.endsWith("/customers/detail")) {
+            handleTierUpdate(req, resp);
+            return;
+        }
+
         String fullName = trimOrEmpty(req.getParameter("fullName"));
         String email = trimOrEmpty(req.getParameter("email"));
         String homeLocation = trimOrEmpty(req.getParameter("homeLocation"));
         String deviceId = trimOrEmpty(req.getParameter("registeredDeviceId"));
+        Customer.RiskTier tier = ServletSupport.parseEnum(req.getParameter("riskTier"), Customer.RiskTier.class);
+        if (tier == null) {
+            tier = Customer.RiskTier.STANDARD;
+        }
 
         if (fullName.isEmpty() || homeLocation.isEmpty() || deviceId.isEmpty()) {
             req.setAttribute("error", "Full name, home location, and registered device ID are required.");
@@ -83,11 +93,36 @@ public class CustomerServlet extends HttpServlet {
             return;
         }
 
-        Customer saved = customerDAO.save(new Customer(0, fullName, email, homeLocation, deviceId));
+        Customer saved = customerDAO.save(new Customer(0, fullName, email, homeLocation, deviceId, tier));
         AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
         ServletSupport.recordAudit(auditLogDAO, current != null ? current.getUsername() : "system",
-                "CUSTOMER_CREATED", "customer#" + saved.getId(), fullName);
+                "CUSTOMER_CREATED", "customer#" + saved.getId(), fullName + " (" + tier.name() + ")");
         resp.sendRedirect(req.getContextPath() + "/customers");
+    }
+
+    private void handleTierUpdate(HttpServletRequest req, HttpServletResponse resp)
+            throws IOException {
+        long customerId;
+        try {
+            customerId = Long.parseLong(req.getParameter("customerId"));
+        } catch (NumberFormatException ex) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid customer ID.");
+            return;
+        }
+        Customer.RiskTier tier = ServletSupport.parseEnum(req.getParameter("riskTier"), Customer.RiskTier.class);
+        if (tier == null) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid risk tier.");
+            return;
+        }
+        if (customerDAO.findById(customerId).isEmpty()) {
+            resp.sendError(HttpServletResponse.SC_NOT_FOUND, "Customer not found.");
+            return;
+        }
+        customerDAO.updateRiskTier(customerId, tier);
+        AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
+        ServletSupport.recordAudit(auditLogDAO, current != null ? current.getUsername() : "system",
+                "CUSTOMER_TIER_UPDATED", "customer#" + customerId, tier.name());
+        resp.sendRedirect(req.getContextPath() + "/customers/detail?id=" + customerId + "&updated=1");
     }
 
     private void showCustomerDetail(HttpServletRequest req, HttpServletResponse resp)
@@ -112,6 +147,7 @@ public class CustomerServlet extends HttpServlet {
         req.setAttribute("customer", customerOpt.get());
         req.setAttribute("history", history);
         req.setAttribute("averageSpend", avgSpend);
+        req.setAttribute("updated", "1".equals(req.getParameter("updated")));
         req.getRequestDispatcher("/customerDetail.jsp").forward(req, resp);
     }
 

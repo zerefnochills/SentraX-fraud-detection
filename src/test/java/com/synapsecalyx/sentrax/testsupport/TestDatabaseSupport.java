@@ -62,7 +62,8 @@ public final class TestDatabaseSupport {
                     + "full_name VARCHAR(100) NOT NULL, "
                     + "email VARCHAR(100), "
                     + "home_location VARCHAR(100), "
-                    + "registered_device_id VARCHAR(100)"
+                    + "registered_device_id VARCHAR(100), "
+                    + "risk_tier VARCHAR(20) NOT NULL DEFAULT 'STANDARD'"
                     + ")");
 
             st.execute("CREATE TABLE transaction ("

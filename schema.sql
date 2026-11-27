@@ -17,7 +17,8 @@ CREATE TABLE IF NOT EXISTS customer (
     full_name               VARCHAR(100) NOT NULL,
     email                   VARCHAR(100),
     home_location           VARCHAR(100),
-    registered_device_id    VARCHAR(100)
+    registered_device_id    VARCHAR(100),
+    risk_tier               VARCHAR(20) NOT NULL DEFAULT 'STANDARD'
 );
 
 CREATE TABLE IF NOT EXISTS transaction (

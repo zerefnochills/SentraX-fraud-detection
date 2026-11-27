@@ -18,6 +18,7 @@ import javax.servlet.http.HttpServlet;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -82,6 +83,25 @@ public class AlertServlet extends HttpServlet {
             return;
         }
 
+        AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
+        String[] batchIds = req.getParameterValues("alertIds");
+        if (batchIds != null && batchIds.length > 0) {
+            List<Long> ids = new ArrayList<>();
+            try {
+                for (String raw : batchIds) {
+                    ids.add(Long.parseLong(raw));
+                }
+            } catch (NumberFormatException ex) {
+                resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid alert ID in batch.");
+                return;
+            }
+            int resolvedCount = alertDAO.resolveBatch(ids, current.getUsername());
+            ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "ALERTS_BULK_RESOLVED",
+                    resolvedCount + " alerts", "Batch triage");
+            resp.sendRedirect(req.getContextPath() + "/alerts");
+            return;
+        }
+
         long alertId;
         try {
             alertId = Long.parseLong(req.getParameter("alertId"));
@@ -90,7 +110,6 @@ public class AlertServlet extends HttpServlet {
             return;
         }
 
-        AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
         alertDAO.resolve(alertId, current.getUsername());
         ServletSupport.recordAudit(auditLogDAO, current.getUsername(), "ALERT_RESOLVED",
                 "alert#" + alertId, "Marked resolved");

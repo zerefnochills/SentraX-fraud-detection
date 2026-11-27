@@ -11,7 +11,9 @@ import java.sql.Statement;
 import java.sql.Timestamp;
 import java.time.LocalDateTime;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 public class AlertDAOImpl implements AlertDAO {
@@ -102,6 +104,51 @@ public class AlertDAOImpl implements AlertDAO {
         } catch (SQLException e) {
             throw new RuntimeException("Failed to resolve alerts for transaction " + transactionId, e);
         }
+    }
+
+    @Override
+    public int resolveBatch(List<Long> alertIds, String resolvedBy) {
+        if (alertIds == null || alertIds.isEmpty()) {
+            return 0;
+        }
+        return DBConnection.executeInTransaction(() -> {
+            String sql = "UPDATE alert SET resolved = TRUE, resolved_by = ?, resolved_at = ? "
+                    + "WHERE id = ? AND resolved = FALSE";
+            int totalUpdated = 0;
+            Timestamp now = Timestamp.valueOf(LocalDateTime.now());
+            try (Connection conn = DBConnection.getConnection();
+                 PreparedStatement ps = conn.prepareStatement(sql)) {
+                for (Long id : alertIds) {
+                    if (id == null) continue;
+                    ps.setString(1, resolvedBy);
+                    ps.setTimestamp(2, now);
+                    ps.setLong(3, id);
+                    ps.addBatch();
+                }
+                for (int count : ps.executeBatch()) {
+                    if (count > 0) {
+                        totalUpdated += count;
+                    }
+                }
+                return totalUpdated;
+            }
+        });
+    }
+
+    @Override
+    public Map<String, Integer> countAllByRule() {
+        String sql = "SELECT rule_name, COUNT(*) AS cnt FROM alert GROUP BY rule_name ORDER BY cnt DESC, rule_name ASC";
+        Map<String, Integer> counts = new LinkedHashMap<>();
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql);
+             ResultSet rs = ps.executeQuery()) {
+            while (rs.next()) {
+                counts.put(rs.getString("rule_name"), rs.getInt("cnt"));
+            }
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to aggregate alerts by rule.", e);
+        }
+        return counts;
     }
 
     @Override

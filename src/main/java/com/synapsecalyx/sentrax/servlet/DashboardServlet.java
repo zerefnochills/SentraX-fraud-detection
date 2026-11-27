@@ -65,6 +65,7 @@ public class DashboardServlet extends HttpServlet {
         req.setAttribute("flaggedTransactions", flagged);
         req.setAttribute("unresolvedAlerts", unresolvedAlerts);
         req.setAttribute("openAlertCount", unresolvedAlerts.size());
+        req.setAttribute("ruleAlertCounts", alertDAO.countAllByRule());
         req.setAttribute("customerMap", ServletSupport.loadCustomerMap(customerDAO));
         req.setAttribute("safeCount", (long) safeCount);
         req.setAttribute("suspiciousCount", (long) suspiciousCount);

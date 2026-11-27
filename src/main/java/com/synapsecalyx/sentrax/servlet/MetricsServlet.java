@@ -13,6 +13,7 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import java.io.IOException;
 import java.io.PrintWriter;
+import java.util.Map;
 
 /** Read-only live JSON telemetry endpoint for dashboard KPI auto-refresh. */
 @WebServlet("/api/metrics")
@@ -43,16 +44,30 @@ public class MetricsServlet extends HttpServlet {
         int openAlertCount = alertDAO.findUnresolved().size();
         int resolvedAlertCount = alertDAO.findResolved().size();
         int flaggedCount = transactionDAO.findFlagged().size();
+        Map<String, Integer> ruleTriggers = alertDAO.countAllByRule();
 
         resp.setContentType("application/json; charset=UTF-8");
         resp.setHeader("Cache-Control", "no-store");
         PrintWriter out = resp.getWriter();
+        StringBuilder ruleJson = new StringBuilder("{");
+        boolean first = true;
+        for (Map.Entry<String, Integer> entry : ruleTriggers.entrySet()) {
+            if (!first) ruleJson.append(',');
+            first = false;
+            ruleJson.append('"').append(escapeJson(entry.getKey())).append("\":").append(entry.getValue());
+        }
+        ruleJson.append('}');
+
         out.printf(
                 "{\"safeCount\":%d,\"suspiciousCount\":%d,\"fraudCount\":%d,"
                         + "\"totalTransactions\":%d,\"openAlertCount\":%d,"
-                        + "\"resolvedAlertCount\":%d,\"flaggedCount\":%d}",
+                        + "\"resolvedAlertCount\":%d,\"flaggedCount\":%d,\"ruleTriggers\":%s}",
                 safeCount, suspiciousCount, fraudCount,
-                totalTransactions, openAlertCount, resolvedAlertCount, flaggedCount);
+                totalTransactions, openAlertCount, resolvedAlertCount, flaggedCount, ruleJson);
         out.flush();
+    }
+
+    private String escapeJson(String value) {
+        return value == null ? "" : value.replace("\\", "\\\\").replace("\"", "\\\"");
     }
 }

@@ -309,9 +309,9 @@ th { color: var(--muted); font-weight: 600; font-size: 0.77rem; text-transform: 
     color: #fff;
 }
 
-.badge-safe, .badge-approved, .badge-cleared { background: var(--safe); }
-.badge-suspicious, .badge-pending { background: var(--suspicious); }
-.badge-fraud, .badge-flagged, .badge-confirmed_fraud { background: var(--fraud); }
+.badge-safe, .badge-approved, .badge-cleared, .badge-standard { background: var(--safe); }
+.badge-suspicious, .badge-pending, .badge-watchlist { background: var(--suspicious); }
+.badge-fraud, .badge-flagged, .badge-confirmed_fraud, .badge-blocked { background: var(--fraud); }
 .badge-neutral { background: #64748b; }
 
 tr.row-fraud { background: #fef2f2; }
@@ -438,4 +438,21 @@ tr.row-suspicious { background: #fffbeb; }
 
 .checkbox-inline input {
     width: auto;
+}
+
+.bulk-toolbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding-bottom: 12px;
+    margin-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+}
+
+.rule-stat-row {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.85rem;
+    margin-bottom: 4px;
 }

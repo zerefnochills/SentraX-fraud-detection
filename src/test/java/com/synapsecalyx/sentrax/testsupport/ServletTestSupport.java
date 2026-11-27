@@ -129,6 +129,7 @@ public final class ServletTestSupport {
         private final String uri;
         private final String contextPath = "/sentrax";
         private final Map<String, String> parameters = new HashMap<>();
+        private final Map<String, String[]> multiParameters = new HashMap<>();
         private final Map<String, String> headers = new HashMap<>();
         private final Map<String, Object> attributes = new HashMap<>();
         private SessionState sessionState;
@@ -144,6 +145,15 @@ public final class ServletTestSupport {
 
         public RequestState param(String name, String value) {
             parameters.put(name, value);
+            multiParameters.put(name, new String[]{value});
+            return this;
+        }
+
+        public RequestState paramValues(String name, String... values) {
+            multiParameters.put(name, values);
+            if (values != null && values.length > 0) {
+                parameters.put(name, values[0]);
+            }
             return this;
         }
 
@@ -170,6 +180,8 @@ public final class ServletTestSupport {
                                 return contextPath;
                             case "getParameter":
                                 return parameters.get(args[0]);
+                            case "getParameterValues":
+                                return multiParameters.get(args[0]);
                             case "getHeader":
                                 return headers.get(args[0]);
                             case "getAttribute":

@@ -8,6 +8,7 @@
     Map<Long, Transaction> txnMap = (Map<Long, Transaction>) request.getAttribute("transactionMap");
     Map<Long, Customer> customerMap = (Map<Long, Customer>) request.getAttribute("customerMap");
     List<Alert> alerts = (List<Alert>) request.getAttribute("alerts");
+    boolean openTab = !"resolved".equals(tab);
 %>
 <!DOCTYPE html>
 <html>
@@ -24,36 +25,52 @@
     </div>
 
     <div class="tabs">
-        <a class="tab-link <%= !"resolved".equals(tab) ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts?tab=open">
+        <a class="tab-link <%= openTab ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts?tab=open">
             Open Alerts (<%= openCount %>)
         </a>
-        <a class="tab-link <%= "resolved".equals(tab) ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts?tab=resolved">
+        <a class="tab-link <%= !openTab ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts?tab=resolved">
             Resolved History (<%= resolvedCount %>)
         </a>
     </div>
 
     <section class="panel">
+        <% if (openTab && alerts != null && !alerts.isEmpty()) { %>
+            <form id="bulkAlertForm" method="post" action="<%= request.getContextPath() %>/alerts" class="bulk-toolbar">
+                <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
+                <label class="checkbox-inline">
+                    <input type="checkbox" id="selectAllAlerts"> Select All
+                </label>
+                <button type="submit" class="btn-inline btn-safe">Resolve Selected</button>
+            </form>
+        <% } %>
+
         <div class="table-scroll">
             <table>
                 <thead>
                 <tr>
+                    <% if (openTab) { %><th></th><% } %>
                     <th>Transaction</th>
                     <th>Customer / Amount</th>
                     <th>Rule</th>
                     <th>Message</th>
                     <th>Raised</th>
-                    <th><%= "resolved".equals(tab) ? "Resolution" : "Action" %></th>
+                    <th><%= openTab ? "Action" : "Resolution" %></th>
                 </tr>
                 </thead>
                 <tbody>
                 <% if (alerts == null || alerts.isEmpty()) { %>
-                    <tr><td colspan="6" class="empty-state">No alerts in this view.</td></tr>
+                    <tr><td colspan="<%= openTab ? 7 : 6 %>" class="empty-state">No alerts in this view.</td></tr>
                 <% } else {
                     for (Alert a : alerts) {
                         Transaction txn = txnMap != null ? txnMap.get(a.getTransactionId()) : null;
                         Customer cust = (txn != null && customerMap != null) ? customerMap.get(txn.getCustomerId()) : null;
                 %>
                     <tr>
+                        <% if (openTab) { %>
+                            <td>
+                                <input type="checkbox" class="alert-checkbox" form="bulkAlertForm" name="alertIds" value="<%= a.getId() %>">
+                            </td>
+                        <% } %>
                         <td><a class="link-btn" href="<%= request.getContextPath() %>/transactions/detail?id=<%= a.getTransactionId() %>">#<%= a.getTransactionId() %></a></td>
                         <td>
                             <% if (txn != null) { %>
@@ -86,5 +103,6 @@
         </div>
     </section>
 </main>
+<script src="<%= request.getContextPath() %>/js/app.js"></script>
 </body>
 </html>

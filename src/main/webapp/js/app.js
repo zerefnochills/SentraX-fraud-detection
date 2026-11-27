@@ -87,4 +87,27 @@ document.addEventListener('DOMContentLoaded', function () {
             }
         });
     }
+
+    var selectAllAlerts = document.getElementById('selectAllAlerts');
+    if (selectAllAlerts) {
+        selectAllAlerts.addEventListener('change', function () {
+            var boxes = document.querySelectorAll('.alert-checkbox');
+            for (var i = 0; i < boxes.length; i++) {
+                boxes[i].checked = selectAllAlerts.checked;
+            }
+        });
+    }
+
+    var loadSampleBatchBtn = document.getElementById('loadSampleBatchBtn');
+    var csvPayload = document.getElementById('csvPayload');
+    if (loadSampleBatchBtn && csvPayload) {
+        loadSampleBatchBtn.addEventListener('click', function () {
+            csvPayload.value = [
+                'customerId,amount,currency,merchant,location,deviceId',
+                '1,480.00,INR,Big Bazaar,Noida,DEV-1001',
+                '2,950.00,INR,Zomato,Delhi,DEV-1002',
+                '1,240000.00,INR,Offshore Crypto,Zurich,DEV-ROGUE-1'
+            ].join('\n');
+        });
+    }
 });

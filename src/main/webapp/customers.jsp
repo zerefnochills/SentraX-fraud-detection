@@ -28,7 +28,7 @@
             <div class="table-scroll">
                 <table>
                     <thead>
-                    <tr><th>ID</th><th>Full Name</th><th>Email</th><th>Home Location</th><th>Device ID</th><th>Txns</th></tr>
+                    <tr><th>ID</th><th>Full Name</th><th>Home</th><th>Device</th><th>Tier</th><th>Txns</th></tr>
                     </thead>
                     <tbody>
                     <% if (customers.isEmpty()) { %>
@@ -39,10 +39,13 @@
                     %>
                         <tr>
                             <td>#<%= c.getId() %></td>
-                            <td><a class="link-btn" href="<%= request.getContextPath() %>/customers/detail?id=<%= c.getId() %>"><%= HtmlUtil.escape(c.getFullName()) %></a></td>
-                            <td><%= HtmlUtil.escape(c.getEmail()) %></td>
+                            <td>
+                                <a class="link-btn" href="<%= request.getContextPath() %>/customers/detail?id=<%= c.getId() %>"><%= HtmlUtil.escape(c.getFullName()) %></a><br>
+                                <span class="hint"><%= HtmlUtil.escape(c.getEmail()) %></span>
+                            </td>
                             <td><%= HtmlUtil.escape(c.getHomeLocation()) %></td>
                             <td><%= HtmlUtil.escape(c.getRegisteredDeviceId()) %></td>
+                            <td><span class="badge badge-<%= c.getRiskTier().name().toLowerCase() %>"><%= HtmlUtil.escape(c.getRiskTier().name()) %></span></td>
                             <td><%= count %></td>
                         </tr>
                     <%  }
@@ -68,6 +71,13 @@
 
                 <label for="registeredDeviceId">Registered Device ID</label>
                 <input type="text" id="registeredDeviceId" name="registeredDeviceId" required>
+
+                <label for="riskTier">Risk Tier</label>
+                <select id="riskTier" name="riskTier">
+                    <option value="STANDARD">STANDARD</option>
+                    <option value="WATCHLIST">WATCHLIST</option>
+                    <option value="BLOCKED">BLOCKED</option>
+                </select>
 
                 <button type="submit">Add Customer</button>
             </form>

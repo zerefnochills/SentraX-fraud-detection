@@ -127,18 +127,46 @@ public class FraudDetectionService implements AutoCloseable {
 
                 RiskScoringEngine.ScoringResult result = engine.score(transaction, customer, history, ruleConfigs);
 
-                transaction.setRiskScore(result.getScore());
-                transaction.setRiskLevel(result.getLevel());
-                transaction.setStatus(result.getLevel() == RiskLevel.FRAUD
+                double adjustedScore = result.getScore();
+                RiskLevel adjustedLevel = result.getLevel();
+                String tierAlertRule = null;
+                String tierAlertMessage = null;
+
+                if (customer.getRiskTier() == Customer.RiskTier.BLOCKED) {
+                    adjustedScore = 100.0;
+                    adjustedLevel = RiskLevel.FRAUD;
+                    tierAlertRule = "Blocked Customer";
+                    tierAlertMessage = "Transaction attempted on BLOCKED customer account #" + customer.getId();
+                } else if (customer.getRiskTier() == Customer.RiskTier.WATCHLIST) {
+                    adjustedScore = Math.min(100.0, adjustedScore + 15.0);
+                    adjustedLevel = RiskLevel.fromScore(adjustedScore);
+                    if (adjustedLevel != RiskLevel.SAFE) {
+                        tierAlertRule = "Watchlist Customer";
+                        tierAlertMessage = "Elevated activity on WATCHLIST customer #" + customer.getId();
+                    }
+                }
+
+                transaction.setRiskScore(adjustedScore);
+                transaction.setRiskLevel(adjustedLevel);
+                transaction.setStatus(adjustedLevel == RiskLevel.FRAUD
                         ? Transaction.Status.FLAGGED
                         : Transaction.Status.APPROVED);
 
+                RiskScoringEngine.ScoringResult effectiveResult = adjustedScore == result.getScore()
+                        ? result
+                        : new RiskScoringEngine.ScoringResult(
+                                adjustedScore, adjustedLevel, result.getTriggeredRules(), result.getEvaluations());
+
                 Transaction saved = transactionDAO.save(transaction);
-                return new ScoringOutcome(saved, result);
+                return new ScoringOutcome(saved, effectiveResult, tierAlertRule, tierAlertMessage);
             });
 
-            if (!outcome.scoringResult.getTriggeredRules().isEmpty()) {
-                raiseAlertsAsync(outcome.savedTransaction, outcome.scoringResult.getTriggeredRules());
+            if (!outcome.scoringResult.getTriggeredRules().isEmpty() || outcome.tierAlertRule != null) {
+                raiseAlertsAsync(
+                        outcome.savedTransaction,
+                        outcome.scoringResult.getTriggeredRules(),
+                        outcome.tierAlertRule,
+                        outcome.tierAlertMessage);
             }
             return new ProcessedTransaction(outcome.savedTransaction, outcome.scoringResult);
         } catch (RuntimeException ex) {
@@ -175,7 +203,8 @@ public class FraudDetectionService implements AutoCloseable {
         return engine.getRules();
     }
 
-    private void raiseAlertsAsync(Transaction transaction, List<FraudRule> triggeredRules) {
+    private void raiseAlertsAsync(Transaction transaction, List<FraudRule> triggeredRules,
+                                  String tierAlertRule, String tierAlertMessage) {
         if (shuttingDown.get()) {
             LOGGER.log(Level.WARNING,
                     "Skipping async alert submission during shutdown for transaction {0}",
@@ -197,6 +226,13 @@ public class FraudDetectionService implements AutoCloseable {
                         } catch (Exception ex) {
                             // A failure to persist one alert must not stop the others.
                             LOGGER.log(Level.WARNING, "Failed to save alert for rule " + rule.getName(), ex);
+                        }
+                    }
+                    if (tierAlertRule != null) {
+                        try {
+                            alertDAO.save(new Alert(transaction.getId(), tierAlertRule, tierAlertMessage));
+                        } catch (Exception ex) {
+                            LOGGER.log(Level.WARNING, "Failed to save tier alert " + tierAlertRule, ex);
                         }
                     }
                 } finally {
@@ -303,10 +339,15 @@ public class FraudDetectionService implements AutoCloseable {
     private static final class ScoringOutcome {
         private final Transaction savedTransaction;
         private final RiskScoringEngine.ScoringResult scoringResult;
+        private final String tierAlertRule;
+        private final String tierAlertMessage;
 
-        private ScoringOutcome(Transaction savedTransaction, RiskScoringEngine.ScoringResult scoringResult) {
+        private ScoringOutcome(Transaction savedTransaction, RiskScoringEngine.ScoringResult scoringResult,
+                               String tierAlertRule, String tierAlertMessage) {
             this.savedTransaction = savedTransaction;
             this.scoringResult = scoringResult;
+            this.tierAlertRule = tierAlertRule;
+            this.tierAlertMessage = tierAlertMessage;
         }
     }
 

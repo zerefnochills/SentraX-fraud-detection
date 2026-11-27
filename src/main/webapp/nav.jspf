@@ -10,7 +10,8 @@
     <a class="brand" href="<%= request.getContextPath() %>/dashboard">SentraX</a>
     <nav>
         <a class="<%= navUri.contains("/dashboard") ? "active" : "" %>" href="<%= request.getContextPath() %>/dashboard">Dashboard</a>
-        <a class="<%= navUri.contains("/transaction") ? "active" : "" %>" href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
+        <a class="<%= navUri.contains("/transaction/new") ? "active" : "" %>" href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
+        <a class="<%= navUri.contains("/transactions/import") ? "active" : "" %>" href="<%= request.getContextPath() %>/transactions/import">Batch Import</a>
         <a class="<%= navUri.contains("/alerts") ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts">Alerts<% if (navOpenAlerts > 0) { %><span class="nav-badge"><%= navOpenAlerts %></span><% } %></a>
         <a class="<%= navUri.contains("/customers") ? "active" : "" %>" href="<%= request.getContextPath() %>/customers">Customers</a>
         <% if (navUser != null && navUser.getRole() == Role.ADMIN) { %>

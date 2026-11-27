@@ -9,6 +9,15 @@
     int currentPage = (Integer) request.getAttribute("currentPage");
     int totalPages = (Integer) request.getAttribute("totalPages");
     int totalFiltered = (Integer) request.getAttribute("totalFiltered");
+    Map<String, Integer> ruleAlertCounts = (Map<String, Integer>) request.getAttribute("ruleAlertCounts");
+    int maxRuleCount = 1;
+    if (ruleAlertCounts != null) {
+        for (Integer cnt : ruleAlertCounts.values()) {
+            if (cnt != null && cnt > maxRuleCount) {
+                maxRuleCount = cnt;
+            }
+        }
+    }
 %>
 <!DOCTYPE html>
 <html>
@@ -25,6 +34,7 @@
         <div class="action-row">
             <button type="button" id="liveRefreshBtn" class="btn-inline btn-secondary" data-metrics-url="<%= request.getContextPath() %>/api/metrics">Live Refresh: Off</button>
             <a class="btn btn-inline" href="<%= request.getContextPath() %>/transaction/new">+ Evaluate Transaction</a>
+            <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/import">Batch Import</a>
             <a class="btn btn-inline btn-secondary" href="<%= request.getContextPath() %>/transactions/export?riskLevel=<%= HtmlUtil.escape(filterRisk) %>&status=<%= HtmlUtil.escape(filterStatus) %>&q=<%= HtmlUtil.escape(filterQuery) %>">Export CSV</a>
         </div>
     </div>
@@ -150,6 +160,25 @@
                     %>
                 </ul>
                 <a class="link-btn" href="<%= request.getContextPath() %>/alerts">Manage all alerts &rarr;</a>
+            </section>
+
+            <section class="panel panel-spaced">
+                <h3>Rule Trigger Analytics</h3>
+                <% if (ruleAlertCounts == null || ruleAlertCounts.isEmpty()) { %>
+                    <p class="empty-state">No rule triggers recorded yet.</p>
+                <% } else { %>
+                    <ul class="alert-list">
+                    <% for (Map.Entry<String, Integer> entry : ruleAlertCounts.entrySet()) { %>
+                        <li>
+                            <div class="rule-stat-row">
+                                <strong><%= HtmlUtil.escape(entry.getKey()) %></strong>
+                                <span><%= entry.getValue() %> alerts</span>
+                            </div>
+                            <progress class="risk-progress" value="<%= entry.getValue() %>" max="<%= maxRuleCount %>"></progress>
+                        </li>
+                    <% } %>
+                    </ul>
+                <% } %>
             </section>
         </div>
     </div>
