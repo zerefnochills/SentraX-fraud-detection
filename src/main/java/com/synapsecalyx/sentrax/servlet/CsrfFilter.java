@@ -8,7 +8,6 @@ import javax.servlet.FilterConfig;
 import javax.servlet.ServletException;
 import javax.servlet.ServletRequest;
 import javax.servlet.ServletResponse;
-import javax.servlet.annotation.WebFilter;
 import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
@@ -19,7 +18,6 @@ import java.util.Set;
  * Enforces synchronizer-token CSRF validation on all state-changing HTTP
  * requests and ensures a CSRF token is available to JSP views on safe requests.
  */
-@WebFilter("/*")
 public class CsrfFilter implements Filter {
 
     private static final Set<String> SAFE_METHODS = Set.of("GET", "HEAD", "OPTIONS", "TRACE");
@@ -82,6 +80,10 @@ public class CsrfFilter implements Filter {
     }
 
     private boolean isStaticAsset(String path) {
-        return path.startsWith("/css/") || path.endsWith(".css") || path.endsWith(".ico");
+        return path.startsWith("/css/")
+                || path.startsWith("/js/")
+                || path.endsWith(".css")
+                || path.endsWith(".js")
+                || path.endsWith(".ico");
     }
 }

@@ -13,6 +13,8 @@ import javax.servlet.http.HttpServletRequest;
 import javax.servlet.http.HttpServletResponse;
 import javax.servlet.http.HttpSession;
 import java.io.IOException;
+import java.io.PrintWriter;
+import java.io.StringWriter;
 import java.lang.reflect.Proxy;
 import java.util.Collections;
 import java.util.Enumeration;
@@ -206,6 +208,8 @@ public final class ServletTestSupport {
                                         });
                             case "getServletContext":
                                 return servletContext;
+                            case "getRemoteAddr":
+                                return "127.0.0.1";
                             default:
                                 return defaultValue(m.getReturnType());
                         }
@@ -217,10 +221,17 @@ public final class ServletTestSupport {
         private int status = HttpServletResponse.SC_OK;
         private String errorMessage;
         private String redirectLocation;
+        private String contentType;
+        private final Map<String, String> headers = new HashMap<>();
+        private final StringWriter bodyWriter = new StringWriter();
+        private final PrintWriter printWriter = new PrintWriter(bodyWriter);
 
         public int getStatus() { return status; }
         public String getErrorMessage() { return errorMessage; }
         public String getRedirectLocation() { return redirectLocation; }
+        public String getContentType() { return contentType; }
+        public String getHeader(String name) { return headers.get(name); }
+        public String getBody() { printWriter.flush(); return bodyWriter.toString(); }
 
         public HttpServletResponse asHttpServletResponse() {
             return (HttpServletResponse) Proxy.newProxyInstance(
@@ -233,6 +244,14 @@ public final class ServletTestSupport {
                                 return null;
                             case "getStatus":
                                 return status;
+                            case "setHeader":
+                                headers.put((String) args[0], (String) args[1]);
+                                return null;
+                            case "setContentType":
+                                contentType = (String) args[0];
+                                return null;
+                            case "getWriter":
+                                return printWriter;
                             case "sendError":
                                 status = (Integer) args[0];
                                 errorMessage = args.length > 1 ? (String) args[1] : null;

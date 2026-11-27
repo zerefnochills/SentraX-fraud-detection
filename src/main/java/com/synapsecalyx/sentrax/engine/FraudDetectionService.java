@@ -80,6 +80,15 @@ public class FraudDetectionService implements AutoCloseable {
      * level, and status.
      */
     public Transaction processTransaction(Transaction transaction) throws InvalidTransactionException {
+        return processTransactionWithDetails(transaction).getTransaction();
+    }
+
+    /**
+     * Processes a transaction and returns both the saved entity and the full
+     * {@link RiskScoringEngine.ScoringResult} breakdown for UI explainability.
+     */
+    public ProcessedTransaction processTransactionWithDetails(Transaction transaction)
+            throws InvalidTransactionException {
         if (shuttingDown.get() || alertExecutor.isShutdown()) {
             throw new IllegalStateException("FraudDetectionService has been shut down.");
         }
@@ -102,19 +111,41 @@ public class FraudDetectionService implements AutoCloseable {
                         : Transaction.Status.APPROVED);
 
                 Transaction saved = transactionDAO.save(transaction);
-                return new ScoringOutcome(saved, result.getTriggeredRules());
+                return new ScoringOutcome(saved, result);
             });
 
-            if (!outcome.triggeredRules.isEmpty()) {
-                raiseAlertsAsync(outcome.savedTransaction, outcome.triggeredRules);
+            if (!outcome.scoringResult.getTriggeredRules().isEmpty()) {
+                raiseAlertsAsync(outcome.savedTransaction, outcome.scoringResult.getTriggeredRules());
             }
-            return outcome.savedTransaction;
+            return new ProcessedTransaction(outcome.savedTransaction, outcome.scoringResult);
         } catch (RuntimeException ex) {
             if (ex.getCause() instanceof InvalidTransactionException) {
                 throw (InvalidTransactionException) ex.getCause();
             }
             throw ex;
         }
+    }
+
+    /**
+     * Atomically records an analyst case disposition ({@code CLEARED} or
+     * {@code CONFIRMED_FRAUD}) and resolves all open alerts for the transaction.
+     */
+    public Transaction resolveTransactionCase(long transactionId, Transaction.Status disposition,
+                                            String reviewedBy, String resolutionNote) {
+        if (disposition != Transaction.Status.CLEARED && disposition != Transaction.Status.CONFIRMED_FRAUD) {
+            throw new IllegalArgumentException("Disposition must be CLEARED or CONFIRMED_FRAUD.");
+        }
+        return transactionRunner.run(() -> {
+            Transaction existing = transactionDAO.findById(transactionId)
+                    .orElseThrow(() -> new IllegalArgumentException("Transaction not found: " + transactionId));
+            transactionDAO.updateDisposition(existing.getId(), disposition, reviewedBy, resolutionNote);
+            alertDAO.resolveByTransaction(existing.getId(), reviewedBy);
+            return transactionDAO.findById(existing.getId()).orElse(existing);
+        });
+    }
+
+    public List<FraudRule> getRegisteredRules() {
+        return engine.getRules();
     }
 
     private void raiseAlertsAsync(Transaction transaction, List<FraudRule> triggeredRules) {
@@ -229,13 +260,26 @@ public class FraudDetectionService implements AutoCloseable {
         shutdown();
     }
 
+    public static final class ProcessedTransaction {
+        private final Transaction transaction;
+        private final RiskScoringEngine.ScoringResult scoringResult;
+
+        public ProcessedTransaction(Transaction transaction, RiskScoringEngine.ScoringResult scoringResult) {
+            this.transaction = transaction;
+            this.scoringResult = scoringResult;
+        }
+
+        public Transaction getTransaction() { return transaction; }
+        public RiskScoringEngine.ScoringResult getScoringResult() { return scoringResult; }
+    }
+
     private static final class ScoringOutcome {
         private final Transaction savedTransaction;
-        private final List<FraudRule> triggeredRules;
+        private final RiskScoringEngine.ScoringResult scoringResult;
 
-        private ScoringOutcome(Transaction savedTransaction, List<FraudRule> triggeredRules) {
+        private ScoringOutcome(Transaction savedTransaction, RiskScoringEngine.ScoringResult scoringResult) {
             this.savedTransaction = savedTransaction;
-            this.triggeredRules = triggeredRules;
+            this.scoringResult = scoringResult;
         }
     }
 

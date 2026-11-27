@@ -83,6 +83,19 @@ public class AppUserDAOImpl implements AppUserDAO {
     }
 
     @Override
+    public void updatePasswordHash(long userId, String newPasswordHash) {
+        String sql = "UPDATE app_user SET password_hash = ? WHERE id = ?";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, newPasswordHash);
+            ps.setLong(2, userId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to update password for user " + userId, e);
+        }
+    }
+
+    @Override
     public void deleteById(Long id) {
         String sql = "DELETE FROM app_user WHERE id = ?";
         try (Connection conn = DBConnection.getConnection();

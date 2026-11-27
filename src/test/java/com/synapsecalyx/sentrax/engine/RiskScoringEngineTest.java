@@ -52,6 +52,8 @@ public class RiskScoringEngineTest {
         RiskScoringEngine.ScoringResult result = engine.score(current, customer, history);
 
         assertTrue("Expected an elevated risk score for a large, unusual transaction", result.getScore() > 50);
+        assertEquals(5, result.getEvaluations().size());
+        assertTrue(result.getEvaluations().stream().anyMatch(RiskScoringEngine.RuleEvaluation::isTriggered));
     }
 
     @Test

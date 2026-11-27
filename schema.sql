@@ -32,6 +32,9 @@ CREATE TABLE IF NOT EXISTS transaction (
     status          VARCHAR(20) NOT NULL DEFAULT 'PENDING',
     risk_score      DOUBLE NOT NULL DEFAULT 0,
     risk_level      VARCHAR(20) NOT NULL DEFAULT 'SAFE',
+    reviewed_by     VARCHAR(50),
+    reviewed_at     DATETIME,
+    resolution_note VARCHAR(255),
     CONSTRAINT fk_transaction_customer FOREIGN KEY (customer_id) REFERENCES customer(id)
 );
 

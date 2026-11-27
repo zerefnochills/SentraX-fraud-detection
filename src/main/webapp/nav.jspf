@@ -1,13 +1,30 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.util.CsrfUtil" %>
+<%@ page import="com.synapsecalyx.sentrax.model.AppUser, com.synapsecalyx.sentrax.model.Role, com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil" %>
+<%
+    AppUser navUser = (AppUser) session.getAttribute("currentUser");
+    String navUri = request.getRequestURI() == null ? "" : request.getRequestURI();
+    Object openAlertAttr = request.getAttribute("openAlertCount");
+    int navOpenAlerts = openAlertAttr instanceof Number ? ((Number) openAlertAttr).intValue() : -1;
+%>
 <header class="topbar">
-    <div class="brand">SentraX</div>
+    <a class="brand" href="<%= request.getContextPath() %>/dashboard">SentraX</a>
     <nav>
-        <a href="<%= request.getContextPath() %>/dashboard">Dashboard</a>
-        <a href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
-        <a href="<%= request.getContextPath() %>/alerts">Alerts</a>
+        <a class="<%= navUri.contains("/dashboard") ? "active" : "" %>" href="<%= request.getContextPath() %>/dashboard">Dashboard</a>
+        <a class="<%= navUri.contains("/transaction") ? "active" : "" %>" href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
+        <a class="<%= navUri.contains("/alerts") ? "active" : "" %>" href="<%= request.getContextPath() %>/alerts">Alerts<% if (navOpenAlerts > 0) { %><span class="nav-badge"><%= navOpenAlerts %></span><% } %></a>
+        <a class="<%= navUri.contains("/customers") ? "active" : "" %>" href="<%= request.getContextPath() %>/customers">Customers</a>
+        <% if (navUser != null && navUser.getRole() == Role.ADMIN) { %>
+            <a class="<%= navUri.contains("/admin") ? "active" : "" %>" href="<%= request.getContextPath() %>/admin/users">Admin</a>
+        <% } %>
+        <a class="<%= navUri.contains("/account/password") ? "active" : "" %>" href="<%= request.getContextPath() %>/account/password">Password</a>
+        <% if (navUser != null) { %>
+            <span class="nav-user">
+                <%= HtmlUtil.escape(navUser.getFullName()) %>
+                <span class="nav-role"><%= HtmlUtil.escape(navUser.getRole().name()) %></span>
+            </span>
+        <% } %>
         <form method="post" action="<%= request.getContextPath() %>/logout" class="nav-logout-form">
-            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
+            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
             <button type="submit" class="nav-logout-btn">Logout</button>
         </form>
     </nav>

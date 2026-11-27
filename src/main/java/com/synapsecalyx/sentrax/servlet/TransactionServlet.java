@@ -43,17 +43,8 @@ public class TransactionServlet extends HttpServlet {
         super.init();
         if (this.service == null) {
             ServletContext ctx = getServletContext();
-            Object shared = ctx != null ? ctx.getAttribute(FraudDetectionService.CONTEXT_ATTRIBUTE) : null;
-            if (shared instanceof FraudDetectionService) {
-                this.service = (FraudDetectionService) shared;
-                this.ownsService = false;
-            } else {
-                this.service = new FraudDetectionService(
-                        new TransactionDAOImpl(),
-                        customerDAO,
-                        new AlertDAOImpl());
-                this.ownsService = true;
-            }
+            this.service = ServletSupport.resolveSharedService(ctx, customerDAO);
+            this.ownsService = !ServletSupport.isSharedService(ctx, this.service);
         }
     }
 
@@ -67,7 +58,7 @@ public class TransactionServlet extends HttpServlet {
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        if (!requireLogin(req, resp)) {
+        if (!ServletSupport.requireLogin(req, resp)) {
             return;
         }
         req.setAttribute("customers", customerDAO.findAll());
@@ -76,27 +67,38 @@ public class TransactionServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        if (!requireLogin(req, resp)) {
+        if (!ServletSupport.requireLogin(req, resp)) {
             return;
         }
 
         FraudDetectionService activeService = getOrCreateService();
         try {
             Transaction transaction = buildFromRequest(req);
-            Transaction scored = activeService.processTransaction(transaction);
+            FraudDetectionService.ProcessedTransaction processed =
+                    activeService.processTransactionWithDetails(transaction);
 
-            req.setAttribute("scoredTransaction", scored);
+            req.setAttribute("scoredTransaction", processed.getTransaction());
+            req.setAttribute("scoringResult", processed.getScoringResult());
             req.getRequestDispatcher("/transactionResult.jsp").forward(req, resp);
 
         } catch (InvalidTransactionException e) {
-            req.setAttribute("error", e.getMessage());
-            req.setAttribute("customers", customerDAO.findAll());
-            req.getRequestDispatcher("/newTransaction.jsp").forward(req, resp);
+            forwardWithStickyError(req, resp, e.getMessage());
         } catch (NumberFormatException e) {
-            req.setAttribute("error", "Amount and customer must be valid numbers.");
-            req.setAttribute("customers", customerDAO.findAll());
-            req.getRequestDispatcher("/newTransaction.jsp").forward(req, resp);
+            forwardWithStickyError(req, resp, "Amount and customer must be valid numbers.");
         }
+    }
+
+    private void forwardWithStickyError(HttpServletRequest req, HttpServletResponse resp, String message)
+            throws ServletException, IOException {
+        req.setAttribute("error", message);
+        req.setAttribute("customers", customerDAO.findAll());
+        req.setAttribute("formCustomerId", req.getParameter("customerId"));
+        req.setAttribute("formAmount", req.getParameter("amount"));
+        req.setAttribute("formCurrency", req.getParameter("currency"));
+        req.setAttribute("formMerchant", req.getParameter("merchant"));
+        req.setAttribute("formLocation", req.getParameter("location"));
+        req.setAttribute("formDeviceId", req.getParameter("deviceId"));
+        req.getRequestDispatcher("/newTransaction.jsp").forward(req, resp);
     }
 
     private FraudDetectionService getOrCreateService() {
@@ -123,13 +125,5 @@ public class TransactionServlet extends HttpServlet {
         String deviceId = req.getParameter("deviceId");
 
         return new Transaction(customerId, amount, currency, merchant, location, deviceId, LocalDateTime.now());
-    }
-
-    private boolean requireLogin(HttpServletRequest req, HttpServletResponse resp) throws IOException {
-        if (req.getSession(false) == null || req.getSession().getAttribute("currentUser") == null) {
-            resp.sendRedirect(req.getContextPath() + "/login");
-            return false;
-        }
-        return true;
     }
 }

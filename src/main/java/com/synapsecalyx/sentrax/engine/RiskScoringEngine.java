@@ -25,6 +25,7 @@ import java.util.List;
  */
 public class RiskScoringEngine {
 
+    private static final double TRIGGER_THRESHOLD = 40.0;
     private final List<FraudRule> rules;
 
     public RiskScoringEngine() {
@@ -41,10 +42,13 @@ public class RiskScoringEngine {
         this.rules = new ArrayList<>(rules);
     }
 
+    public List<FraudRule> getRules() {
+        return Collections.unmodifiableList(rules);
+    }
+
     /**
-     * Scores the transaction and returns the list of rules that
-     * contributed a non-trivial amount of risk, so the caller can turn
-     * each one into an {@code Alert}.
+     * Scores the transaction and returns the aggregate score, risk level,
+     * triggered rules, and per-rule breakdown evaluations.
      */
     public ScoringResult score(Transaction transaction, Customer customer, List<Transaction> recentTransactions) {
         if (transaction == null || customer == null) {
@@ -53,6 +57,7 @@ public class RiskScoringEngine {
 
         double weightedTotal = 0.0;
         List<FraudRule> triggered = new ArrayList<>();
+        List<RuleEvaluation> evaluations = new ArrayList<>();
 
         for (FraudRule rule : rules) {
             double ruleScore;
@@ -61,32 +66,82 @@ public class RiskScoringEngine {
             } catch (RuntimeException ex) {
                 throw new FraudDetectionException("Rule '" + rule.getName() + "' failed to evaluate.", ex);
             }
-            weightedTotal += ruleScore * rule.getWeight();
-            if (ruleScore >= 40.0) {
+            double weightedContribution = ruleScore * rule.getWeight();
+            weightedTotal += weightedContribution;
+
+            boolean ruleTriggered = ruleScore >= TRIGGER_THRESHOLD;
+            if (ruleTriggered) {
                 triggered.add(rule);
             }
+            String explanation = ruleTriggered ? rule.describeViolation(transaction) : "Within normal baseline";
+            evaluations.add(new RuleEvaluation(
+                    rule.getName(),
+                    rule.getWeight(),
+                    ruleScore,
+                    weightedContribution,
+                    ruleTriggered,
+                    explanation));
         }
 
         double finalScore = Math.min(weightedTotal, 100.0);
         RiskLevel level = RiskLevel.fromScore(finalScore);
 
-        return new ScoringResult(finalScore, level, Collections.unmodifiableList(triggered));
+        return new ScoringResult(
+                finalScore,
+                level,
+                Collections.unmodifiableList(triggered),
+                Collections.unmodifiableList(evaluations));
     }
 
-    /** Immutable result of a scoring pass: score, derived level, and which rules fired. */
+    /** Immutable per-rule scoring breakdown for auditability and UI explainability. */
+    public static final class RuleEvaluation {
+        private final String ruleName;
+        private final double weight;
+        private final double rawScore;
+        private final double weightedScore;
+        private final boolean triggered;
+        private final String explanation;
+
+        public RuleEvaluation(String ruleName, double weight, double rawScore,
+                              double weightedScore, boolean triggered, String explanation) {
+            this.ruleName = ruleName;
+            this.weight = weight;
+            this.rawScore = rawScore;
+            this.weightedScore = weightedScore;
+            this.triggered = triggered;
+            this.explanation = explanation;
+        }
+
+        public String getRuleName() { return ruleName; }
+        public double getWeight() { return weight; }
+        public double getRawScore() { return rawScore; }
+        public double getWeightedScore() { return weightedScore; }
+        public boolean isTriggered() { return triggered; }
+        public String getExplanation() { return explanation; }
+    }
+
+    /** Immutable result of a scoring pass: score, derived level, triggered rules, and rule breakdown. */
     public static final class ScoringResult {
         private final double score;
         private final RiskLevel level;
         private final List<FraudRule> triggeredRules;
+        private final List<RuleEvaluation> evaluations;
 
         public ScoringResult(double score, RiskLevel level, List<FraudRule> triggeredRules) {
+            this(score, level, triggeredRules, Collections.emptyList());
+        }
+
+        public ScoringResult(double score, RiskLevel level, List<FraudRule> triggeredRules,
+                             List<RuleEvaluation> evaluations) {
             this.score = score;
             this.level = level;
             this.triggeredRules = triggeredRules;
+            this.evaluations = evaluations;
         }
 
         public double getScore() { return score; }
         public RiskLevel getLevel() { return level; }
         public List<FraudRule> getTriggeredRules() { return triggeredRules; }
+        public List<RuleEvaluation> getEvaluations() { return evaluations; }
     }
 }

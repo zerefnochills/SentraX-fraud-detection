@@ -10,7 +10,7 @@ import java.util.Objects;
  */
 public class Transaction implements Comparable<Transaction> {
 
-    public enum Status { PENDING, APPROVED, FLAGGED }
+    public enum Status { PENDING, APPROVED, FLAGGED, CLEARED, CONFIRMED_FRAUD }
 
     private long id;
     private long customerId;
@@ -23,6 +23,9 @@ public class Transaction implements Comparable<Transaction> {
     private Status status;
     private double riskScore;
     private RiskLevel riskLevel;
+    private String reviewedBy;
+    private LocalDateTime reviewedAt;
+    private String resolutionNote;
 
     public Transaction() {
         this.timestamp = LocalDateTime.now();
@@ -74,6 +77,15 @@ public class Transaction implements Comparable<Transaction> {
 
     public RiskLevel getRiskLevel() { return riskLevel; }
     public void setRiskLevel(RiskLevel riskLevel) { this.riskLevel = riskLevel; }
+
+    public String getReviewedBy() { return reviewedBy; }
+    public void setReviewedBy(String reviewedBy) { this.reviewedBy = reviewedBy; }
+
+    public LocalDateTime getReviewedAt() { return reviewedAt; }
+    public void setReviewedAt(LocalDateTime reviewedAt) { this.reviewedAt = reviewedAt; }
+
+    public String getResolutionNote() { return resolutionNote; }
+    public void setResolutionNote(String resolutionNote) { this.resolutionNote = resolutionNote; }
 
     @Override
     public int compareTo(Transaction other) {

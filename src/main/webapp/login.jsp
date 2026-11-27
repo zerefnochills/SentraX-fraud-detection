@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.util.CsrfUtil" %>
+<%@ page import="com.synapsecalyx.sentrax.util.CsrfUtil, com.synapsecalyx.sentrax.util.HtmlUtil" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -9,14 +9,14 @@
 <body class="centered">
 <div class="auth-card">
     <h1>SentraX</h1>
-    <p class="subtitle">AI-Assisted Fraud Detection Dashboard</p>
+    <p class="subtitle">Real-Time Transaction Fraud Operations</p>
 
     <% if (request.getAttribute("error") != null) { %>
-        <p class="error-text"><%= request.getAttribute("error") %></p>
+        <p class="error-text"><%= HtmlUtil.escape(request.getAttribute("error")) %></p>
     <% } %>
 
     <form method="post" action="<%= request.getContextPath() %>/login">
-        <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
+        <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= HtmlUtil.escape(CsrfUtil.getToken(request)) %>">
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required autofocus>
 

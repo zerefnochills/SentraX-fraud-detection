@@ -56,12 +56,23 @@ public class AlertDAOImpl implements AlertDAO {
 
     @Override
     public List<Alert> findAll() {
-        return query("SELECT * FROM alert ORDER BY created_at DESC");
+        return query("SELECT * FROM alert ORDER BY created_at DESC", ps -> { });
     }
 
     @Override
     public List<Alert> findUnresolved() {
-        return query("SELECT * FROM alert WHERE resolved = FALSE ORDER BY created_at DESC");
+        return query("SELECT * FROM alert WHERE resolved = FALSE ORDER BY created_at DESC", ps -> { });
+    }
+
+    @Override
+    public List<Alert> findResolved() {
+        return query("SELECT * FROM alert WHERE resolved = TRUE ORDER BY resolved_at DESC, created_at DESC", ps -> { });
+    }
+
+    @Override
+    public List<Alert> findByTransactionId(long transactionId) {
+        return query("SELECT * FROM alert WHERE transaction_id = ? ORDER BY created_at DESC",
+                ps -> ps.setLong(1, transactionId));
     }
 
     @Override
@@ -79,6 +90,21 @@ public class AlertDAOImpl implements AlertDAO {
     }
 
     @Override
+    public void resolveByTransaction(long transactionId, String resolvedBy) {
+        String sql = "UPDATE alert SET resolved = TRUE, resolved_by = ?, resolved_at = ? "
+                + "WHERE transaction_id = ? AND resolved = FALSE";
+        try (Connection conn = DBConnection.getConnection();
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            ps.setString(1, resolvedBy);
+            ps.setTimestamp(2, Timestamp.valueOf(LocalDateTime.now()));
+            ps.setLong(3, transactionId);
+            ps.executeUpdate();
+        } catch (SQLException e) {
+            throw new RuntimeException("Failed to resolve alerts for transaction " + transactionId, e);
+        }
+    }
+
+    @Override
     public void deleteById(Long id) {
         String sql = "DELETE FROM alert WHERE id = ?";
         try (Connection conn = DBConnection.getConnection();
@@ -90,13 +116,20 @@ public class AlertDAOImpl implements AlertDAO {
         }
     }
 
-    private List<Alert> query(String sql) {
+    @FunctionalInterface
+    private interface PreparedStatementBinder {
+        void bind(PreparedStatement ps) throws SQLException;
+    }
+
+    private List<Alert> query(String sql, PreparedStatementBinder binder) {
         List<Alert> alerts = new ArrayList<>();
         try (Connection conn = DBConnection.getConnection();
-             PreparedStatement ps = conn.prepareStatement(sql);
-             ResultSet rs = ps.executeQuery()) {
-            while (rs.next()) {
-                alerts.add(mapRow(rs));
+             PreparedStatement ps = conn.prepareStatement(sql)) {
+            binder.bind(ps);
+            try (ResultSet rs = ps.executeQuery()) {
+                while (rs.next()) {
+                    alerts.add(mapRow(rs));
+                }
             }
         } catch (SQLException e) {
             throw new RuntimeException("Failed to query alerts.", e);

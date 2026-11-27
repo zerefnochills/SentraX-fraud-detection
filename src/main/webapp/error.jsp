@@ -8,7 +8,7 @@
 <body class="centered">
 <div class="auth-card">
     <h1>Something went wrong</h1>
-    <p><%= exception != null ? exception.getMessage() : "Unknown error." %></p>
+    <p class="hint">An unexpected error occurred while processing your request. Please try again or return to the dashboard.</p>
     <a class="link-btn" href="<%= request.getContextPath() %>/dashboard">Back to dashboard</a>
 </div>
 </body>

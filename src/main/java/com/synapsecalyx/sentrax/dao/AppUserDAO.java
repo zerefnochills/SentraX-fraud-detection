@@ -6,4 +6,5 @@ import java.util.Optional;
 
 public interface AppUserDAO extends GenericDAO<AppUser, Long> {
     Optional<AppUser> findByUsername(String username);
+    void updatePasswordHash(long userId, String newPasswordHash);
 }
