@@ -1,15 +1,14 @@
 package com.synapsecalyx.sentrax.servlet;
 
-import com.synapsecalyx.sentrax.dao.AlertDAO;
 import com.synapsecalyx.sentrax.dao.AlertDAOImpl;
 import com.synapsecalyx.sentrax.dao.CustomerDAO;
 import com.synapsecalyx.sentrax.dao.CustomerDAOImpl;
-import com.synapsecalyx.sentrax.dao.TransactionDAO;
 import com.synapsecalyx.sentrax.dao.TransactionDAOImpl;
 import com.synapsecalyx.sentrax.engine.FraudDetectionService;
 import com.synapsecalyx.sentrax.exception.InvalidTransactionException;
 import com.synapsecalyx.sentrax.model.Transaction;
 
+import javax.servlet.ServletContext;
 import javax.servlet.ServletException;
 import javax.servlet.annotation.WebServlet;
 import javax.servlet.http.HttpServlet;
@@ -25,11 +24,46 @@ import java.time.LocalDateTime;
 @WebServlet("/transaction/new")
 public class TransactionServlet extends HttpServlet {
 
-    private final CustomerDAO customerDAO = new CustomerDAOImpl();
-    private final TransactionDAO transactionDAO = new TransactionDAOImpl();
-    private final AlertDAO alertDAO = new AlertDAOImpl();
-    private final FraudDetectionService service =
-            new FraudDetectionService(transactionDAO, customerDAO, alertDAO);
+    private final CustomerDAO customerDAO;
+    private volatile FraudDetectionService service;
+    private volatile boolean ownsService;
+
+    public TransactionServlet() {
+        this.customerDAO = new CustomerDAOImpl();
+    }
+
+    public TransactionServlet(CustomerDAO customerDAO, FraudDetectionService service) {
+        this.customerDAO = customerDAO;
+        this.service = service;
+        this.ownsService = false;
+    }
+
+    @Override
+    public void init() throws ServletException {
+        super.init();
+        if (this.service == null) {
+            ServletContext ctx = getServletContext();
+            Object shared = ctx != null ? ctx.getAttribute(FraudDetectionService.CONTEXT_ATTRIBUTE) : null;
+            if (shared instanceof FraudDetectionService) {
+                this.service = (FraudDetectionService) shared;
+                this.ownsService = false;
+            } else {
+                this.service = new FraudDetectionService(
+                        new TransactionDAOImpl(),
+                        customerDAO,
+                        new AlertDAOImpl());
+                this.ownsService = true;
+            }
+        }
+    }
+
+    @Override
+    public void destroy() {
+        if (ownsService && service != null) {
+            service.shutdown();
+        }
+        super.destroy();
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -46,9 +80,10 @@ public class TransactionServlet extends HttpServlet {
             return;
         }
 
+        FraudDetectionService activeService = getOrCreateService();
         try {
             Transaction transaction = buildFromRequest(req);
-            Transaction scored = service.processTransaction(transaction);
+            Transaction scored = activeService.processTransaction(transaction);
 
             req.setAttribute("scoredTransaction", scored);
             req.getRequestDispatcher("/transactionResult.jsp").forward(req, resp);
@@ -62,6 +97,21 @@ public class TransactionServlet extends HttpServlet {
             req.setAttribute("customers", customerDAO.findAll());
             req.getRequestDispatcher("/newTransaction.jsp").forward(req, resp);
         }
+    }
+
+    private FraudDetectionService getOrCreateService() {
+        if (service == null) {
+            synchronized (this) {
+                if (service == null) {
+                    service = new FraudDetectionService(
+                            new TransactionDAOImpl(),
+                            customerDAO,
+                            new AlertDAOImpl());
+                    ownsService = true;
+                }
+            }
+        }
+        return service;
     }
 
     private Transaction buildFromRequest(HttpServletRequest req) {

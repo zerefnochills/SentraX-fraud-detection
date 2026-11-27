@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.model.Customer, java.util.List" %>
+<%@ page import="com.synapsecalyx.sentrax.model.Customer, com.synapsecalyx.sentrax.util.CsrfUtil, java.util.List" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -17,6 +17,7 @@
     <% } %>
 
     <form method="post" action="<%= request.getContextPath() %>/transaction/new" class="form-card">
+        <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
         <label for="customerId">Customer</label>
         <select id="customerId" name="customerId" required>
             <%

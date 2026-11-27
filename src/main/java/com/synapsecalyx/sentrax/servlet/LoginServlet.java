@@ -3,6 +3,7 @@ package com.synapsecalyx.sentrax.servlet;
 import com.synapsecalyx.sentrax.dao.AppUserDAO;
 import com.synapsecalyx.sentrax.dao.AppUserDAOImpl;
 import com.synapsecalyx.sentrax.model.AppUser;
+import com.synapsecalyx.sentrax.util.CsrfUtil;
 import com.synapsecalyx.sentrax.util.PasswordUtil;
 
 import javax.servlet.ServletException;
@@ -17,7 +18,15 @@ import java.util.Optional;
 @WebServlet("/login")
 public class LoginServlet extends HttpServlet {
 
-    private final AppUserDAO appUserDAO = new AppUserDAOImpl();
+    private final AppUserDAO appUserDAO;
+
+    public LoginServlet() {
+        this(new AppUserDAOImpl());
+    }
+
+    public LoginServlet(AppUserDAO appUserDAO) {
+        this.appUserDAO = appUserDAO;
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -26,15 +35,20 @@ public class LoginServlet extends HttpServlet {
 
     @Override
     protected void doPost(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
-        String username = req.getParameter("username");
+        String rawUsername = req.getParameter("username");
+        String username = rawUsername == null ? "" : rawUsername.trim();
         String password = req.getParameter("password");
 
-        Optional<AppUser> userOpt = appUserDAO.findByUsername(username);
+        Optional<AppUser> userOpt = username.isEmpty()
+                ? Optional.empty()
+                : appUserDAO.findByUsername(username);
 
         if (userOpt.isPresent() && PasswordUtil.matches(password, userOpt.get().getPasswordHash())) {
             HttpSession session = req.getSession(true);
+            req.changeSessionId();
             session.setAttribute("currentUser", userOpt.get());
             session.setMaxInactiveInterval(30 * 60);
+            CsrfUtil.rotateToken(session);
             resp.sendRedirect(req.getContextPath() + "/dashboard");
         } else {
             req.setAttribute("error", "Invalid username or password.");

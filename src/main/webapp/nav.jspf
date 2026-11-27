@@ -1,10 +1,14 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="com.synapsecalyx.sentrax.util.CsrfUtil" %>
 <header class="topbar">
     <div class="brand">SentraX</div>
     <nav>
         <a href="<%= request.getContextPath() %>/dashboard">Dashboard</a>
         <a href="<%= request.getContextPath() %>/transaction/new">New Transaction</a>
         <a href="<%= request.getContextPath() %>/alerts">Alerts</a>
-        <a href="<%= request.getContextPath() %>/logout">Logout</a>
+        <form method="post" action="<%= request.getContextPath() %>/logout" class="nav-logout-form">
+            <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
+            <button type="submit" class="nav-logout-btn">Logout</button>
+        </form>
     </nav>
 </header>

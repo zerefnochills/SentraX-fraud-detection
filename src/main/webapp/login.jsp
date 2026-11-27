@@ -1,4 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
+<%@ page import="com.synapsecalyx.sentrax.util.CsrfUtil" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -15,6 +16,7 @@
     <% } %>
 
     <form method="post" action="<%= request.getContextPath() %>/login">
+        <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
         <label for="username">Username</label>
         <input type="text" id="username" name="username" required autofocus>
 

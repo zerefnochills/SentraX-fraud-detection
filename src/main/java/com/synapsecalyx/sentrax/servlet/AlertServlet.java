@@ -15,7 +15,15 @@ import java.io.IOException;
 @WebServlet("/alerts")
 public class AlertServlet extends HttpServlet {
 
-    private final AlertDAO alertDAO = new AlertDAOImpl();
+    private final AlertDAO alertDAO;
+
+    public AlertServlet() {
+        this(new AlertDAOImpl());
+    }
+
+    public AlertServlet(AlertDAO alertDAO) {
+        this.alertDAO = alertDAO;
+    }
 
     @Override
     protected void doGet(HttpServletRequest req, HttpServletResponse resp) throws ServletException, IOException {
@@ -34,7 +42,14 @@ public class AlertServlet extends HttpServlet {
             return;
         }
 
-        long alertId = Long.parseLong(req.getParameter("alertId"));
+        long alertId;
+        try {
+            alertId = Long.parseLong(req.getParameter("alertId"));
+        } catch (NumberFormatException ex) {
+            resp.sendError(HttpServletResponse.SC_BAD_REQUEST, "Invalid alert ID.");
+            return;
+        }
+
         AppUser current = (AppUser) req.getSession().getAttribute("currentUser");
         alertDAO.resolve(alertId, current.getUsername());
 

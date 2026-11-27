@@ -16,10 +16,11 @@ logic is easy to walk through in a review.
 | Layer          | Technology                                   |
 |----------------|-----------------------------------------------|
 | Language       | Java 11                                        |
-| Web layer      | Servlets 4.0 + JSP (Jakarta/Java EE, Tomcat 9) |
-| Persistence    | JDBC + MySQL 8                                 |
+| Web layer      | Servlets 4.0 + JSP (Tomcat 9) + CSRF Filter   |
+| Persistence    | JDBC + HikariCP + MySQL 8                      |
+| Security       | BCrypt (`jbcrypt`) + Synchronizer CSRF Tokens |
 | Build          | Maven                                          |
-| Tests          | JUnit 4                                        |
+| Tests          | JUnit 4 + H2 (MySQL-mode integration tests)    |
 
 ## Architecture
 
@@ -52,20 +53,26 @@ alert persistence.
 sentrax/
 ├── pom.xml
 ├── schema.sql                  ← run this first, in MySQL
+├── src/main/resources/
+│   └── db.properties.example   ← copy to db.properties with local MySQL credentials
 ├── src/main/java/com/synapsecalyx/sentrax/
 │   ├── model/                  ← Transaction, Customer, Alert, AppUser, RiskLevel, Role
 │   ├── exception/               ← InvalidTransactionException, FraudDetectionException
 │   ├── rules/                   ← FraudRule interface + AbstractFraudRule + 5 concrete rules
-│   ├── engine/                  ← RiskScoringEngine, FraudDetectionService
+│   ├── engine/                  ← RiskScoringEngine, FraudDetectionService (graceful thread shutdown)
 │   ├── dao/                     ← GenericDAO<T,ID> + Transaction/Customer/Alert/AppUser DAOs
-│   ├── db/                      ← DBConnection (JDBC helper)
-│   ├── util/                    ← PasswordUtil (SHA-256 hashing)
-│   └── servlet/                 ← Login, Logout, Dashboard, Transaction, Alert servlets
+│   ├── db/                      ← DBConnection (HikariCP pool + ACID transaction runner)
+│   ├── util/                    ← PasswordUtil (BCrypt), CsrfUtil (synchronizer tokens)
+│   └── servlet/                 ← Login, Logout, Dashboard, Transaction, Alert servlets, CsrfFilter, AppLifecycleListener
 ├── src/main/webapp/
 │   ├── WEB-INF/web.xml
 │   ├── css/style.css
 │   └── *.jsp                    ← login, dashboard, newTransaction, transactionResult, alerts, error
-└── src/test/java/.../engine/RiskScoringEngineTest.java
+└── src/test/java/com/synapsecalyx/sentrax/
+    ├── engine/                  ← RiskScoringEngineTest, ConcurrentFraudDetectionIntegrationTest
+    ├── db/                      ← DatabaseTransactionIntegrationTest
+    ├── servlet/                 ← AuthenticationAndCsrfIntegrationTest
+    └── util/                    ← PasswordUtilTest
 ```
 
 ## How the risk score works
@@ -104,8 +111,8 @@ else in the codebase needs to change.
    compare against.
 
 2. **Configure the connection**
-   Edit `src/main/resources/db.properties` with your MySQL username and
-   password.
+   Copy `src/main/resources/db.properties.example` to `src/main/resources/db.properties`
+   and edit it with your MySQL username, password, and optional HikariCP pool settings.
 
 3. **Build the WAR**
    ```bash
@@ -135,18 +142,14 @@ else in the codebase needs to change.
 | Criterion                          | Where it's demonstrated |
 |------------------------------------|--------------------------|
 | Problem Understanding & Solution Design | `README` architecture section; rule-based scoring engine modeling a real fraud workflow |
-| Core Java Concepts | Interfaces (`FraudRule`, `GenericDAO<T,ID>`), abstract classes (`AbstractFraudRule`), inheritance (5 rule subclasses), polymorphism (engine calls every rule through one interface), custom checked/unchecked exceptions, generics, `Comparable`, enums with behavior (`RiskLevel.fromScore`), a small thread pool for async alert writes |
-| Database Integration (JDBC) | `DBConnection`, `PreparedStatement`-based DAO layer, `schema.sql` with foreign keys |
-| Servlets & Web Integration | 5 servlets (`@WebServlet` annotations + `web.xml`), sessions for login, request dispatch to JSP, form handling |
+| Core Java Concepts | Interfaces (`FraudRule`, `GenericDAO<T,ID>`), abstract classes (`AbstractFraudRule`), inheritance (5 rule subclasses), polymorphism (engine calls every rule through one interface), custom checked/unchecked exceptions, generics, `Comparable`, enums with behavior (`RiskLevel.fromScore`), named executor thread pool with graceful shutdown |
+| Database Integration (JDBC) | `DBConnection` (HikariCP pool + `executeInTransaction` ACID commit/rollback), `PreparedStatement`-based DAO layer, `schema.sql` with foreign keys |
+| Servlets & Web Integration | 5 servlets (`@WebServlet` annotations + `web.xml`), `CsrfFilter` (`@WebFilter`), `AppLifecycleListener` (`@WebListener`), session-fixation protection, request dispatch to JSP, form handling |
 
-## Known simplifications (worth mentioning if asked)
+## Production hardening & design notes
 
-- Passwords use SHA-256 (no per-user salt) — fine for a student
-  project, but a production system should use bcrypt/Argon2.
-- `DBConnection` opens a new connection per call rather than pooling
-  (e.g. HikariCP) — the first thing to swap out for production load.
-- Fraud detection is rule-based rather than a trained ML model, which
-  keeps the logic fully auditable in Java and avoids an external ML
-  dependency the course environment doesn't provide; the five rules
-  mirror the signals a real fraud ML model would use as features
-  (amount deviation, velocity, location, time, device).
+- **Salted password hashing**: `PasswordUtil` uses BCrypt (`jbcrypt`, cost 12) with automatic per-user random salting and constant-time verification.
+- **Connection pooling & ACID transactions**: `DBConnection` manages a HikariCP `HikariDataSource` and provides `executeInTransaction(...)` so multi-DAO operations commit or roll back atomically.
+- **CSRF & session protection**: `CsrfFilter` and `CsrfUtil` enforce synchronizer tokens on state-changing requests (`POST` forms including `/logout`), and `LoginServlet` regenerates the session ID and rotates the CSRF token on login.
+- **Lifecycle & thread shutdown**: `AppLifecycleListener` awaits termination of background alert worker threads in `FraudDetectionService` before closing the HikariCP pool on container undeploy.
+- **Rule-based scoring**: Fraud detection is rule-based rather than a trained ML model, keeping every score explainable in Java; the five rules mirror standard fraud ML features (amount deviation, velocity, location, time, device).

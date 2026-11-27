@@ -52,9 +52,9 @@ CREATE TABLE IF NOT EXISTS alert (
 -- ---------------------------------------------------------------------
 
 -- Demo login: username "analyst", password "analyst123"
--- (hash below is SHA-256 + Base64, matching PasswordUtil.hash)
+-- (hash below is BCrypt cost 12, matching PasswordUtil.hash)
 INSERT INTO app_user (username, password_hash, full_name, role) VALUES
-('analyst', 'ICSXSUEtc6P1eZ9vHc+RDntKo85N4TOx+KY8BEeSpOk=', 'Deepak (Analyst)', 'ANALYST');
+('analyst', '$2a$12$MdHUYJoOWOxgm5ucyjU3ReR.9encnUveUlXDCF19RvOxLx4OFupVe', 'Deepak (Analyst)', 'ANALYST');
 
 INSERT INTO customer (full_name, email, home_location, registered_device_id) VALUES
 ('Ravi Kumar',   'ravi.kumar@example.com',   'Noida',    'DEV-1001'),

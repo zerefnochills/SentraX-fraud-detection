@@ -39,6 +39,8 @@ body.centered {
 
 .topbar .brand { font-weight: 700; font-size: 1.2rem; letter-spacing: 0.5px; }
 
+.topbar nav { display: flex; align-items: center; }
+
 .topbar nav a {
     color: #e5e7eb;
     text-decoration: none;
@@ -47,6 +49,27 @@ body.centered {
 }
 
 .topbar nav a:hover { color: #fff; }
+
+.nav-logout-form {
+    display: inline-block;
+    margin: 0 0 0 20px;
+}
+
+.nav-logout-btn {
+    margin: 0;
+    width: auto;
+    padding: 0;
+    background: transparent;
+    color: #e5e7eb;
+    font-weight: 400;
+    font-size: 0.95rem;
+    border-radius: 0;
+}
+
+.nav-logout-btn:hover {
+    background: transparent;
+    color: #fff;
+}
 
 .container { max-width: 1100px; margin: 30px auto; padding: 0 20px; }
 .container.narrow { max-width: 560px; }

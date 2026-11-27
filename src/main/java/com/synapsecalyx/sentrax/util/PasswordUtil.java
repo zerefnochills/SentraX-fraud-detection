@@ -1,32 +1,51 @@
 package com.synapsecalyx.sentrax.util;
 
-import java.io.UnsupportedEncodingException;
-import java.nio.charset.StandardCharsets;
-import java.security.MessageDigest;
-import java.security.NoSuchAlgorithmException;
-import java.util.Base64;
+import org.mindrot.jbcrypt.BCrypt;
 
 /**
- * Small SHA-256 password hashing helper. Good enough to avoid storing
- * plain-text passwords in a student project; a production system would
- * use bcrypt/Argon2 with a per-user salt instead.
+ * BCrypt password hashing helper with automatic per-user random salt
+ * and configurable work factor.
  */
 public final class PasswordUtil {
+
+    private static final int DEFAULT_LOG_ROUNDS = 12;
 
     private PasswordUtil() {
     }
 
+    /**
+     * Hashes {@code rawPassword} using BCrypt with a newly generated salt.
+     */
     public static String hash(String rawPassword) {
-        try {
-            MessageDigest digest = MessageDigest.getInstance("SHA-256");
-            byte[] hashed = digest.digest(rawPassword.getBytes(StandardCharsets.UTF_8));
-            return Base64.getEncoder().encodeToString(hashed);
-        } catch (NoSuchAlgorithmException e) {
-            throw new RuntimeException("Unable to hash password.", e);
-        }
+        return hash(rawPassword, DEFAULT_LOG_ROUNDS);
     }
 
+    /**
+     * Hashes {@code rawPassword} using BCrypt with the specified cost factor.
+     */
+    public static String hash(String rawPassword, int logRounds) {
+        if (rawPassword == null || rawPassword.isEmpty()) {
+            throw new IllegalArgumentException("Password must not be null or empty.");
+        }
+        return BCrypt.hashpw(rawPassword, BCrypt.gensalt(logRounds));
+    }
+
+    /**
+     * Constant-time verification of {@code rawPassword} against a stored BCrypt hash.
+     * Returns {@code false} for null, empty, or malformed hashes.
+     */
     public static boolean matches(String rawPassword, String storedHash) {
-        return hash(rawPassword).equals(storedHash);
+        if (rawPassword == null || rawPassword.isEmpty()
+                || storedHash == null || storedHash.isEmpty()) {
+            return false;
+        }
+        if (!storedHash.startsWith("$2a$") && !storedHash.startsWith("$2b$") && !storedHash.startsWith("$2y$")) {
+            return false;
+        }
+        try {
+            return BCrypt.checkpw(rawPassword, storedHash);
+        } catch (IllegalArgumentException ex) {
+            return false;
+        }
     }
 }

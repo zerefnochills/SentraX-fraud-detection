@@ -1,5 +1,5 @@
 <%@ page contentType="text/html;charset=UTF-8" language="java" %>
-<%@ page import="com.synapsecalyx.sentrax.model.Alert, java.util.List" %>
+<%@ page import="com.synapsecalyx.sentrax.model.Alert, com.synapsecalyx.sentrax.util.CsrfUtil, java.util.List" %>
 <!DOCTYPE html>
 <html>
 <head>
@@ -27,6 +27,7 @@
             <td><%= a.getCreatedAt() %></td>
             <td>
                 <form method="post" action="<%= request.getContextPath() %>/alerts">
+                    <input type="hidden" name="<%= CsrfUtil.TOKEN_PARAM %>" value="<%= CsrfUtil.getToken(request) %>">
                     <input type="hidden" name="alertId" value="<%= a.getId() %>">
                     <button type="submit">Resolve</button>
                 </form>
